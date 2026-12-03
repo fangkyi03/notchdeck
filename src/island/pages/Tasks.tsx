@@ -164,13 +164,17 @@ function McpTaskRow({
   t,
   now,
   open,
+  isRead,
   onOpen,
+  onMarkRead,
   taskActions,
 }: {
   t: McpTask;
   now: number;
   open: boolean;
+  isRead: boolean;
   onOpen: () => void;
+  onMarkRead: () => void;
   taskActions: BoundTaskAction[];
 }) {
   const [copiedDetail, setCopiedDetail] = useState(false);
@@ -226,6 +230,7 @@ function McpTaskRow({
 
   const runPluginTaskAction = (pluginId: string, action: PluginTaskAction, e?: React.MouseEvent) => {
     e?.stopPropagation();
+    onMarkRead();
     const key = `${pluginId}::${action.id}`;
     if (action.copyTemplate) {
       const text = expandCopyTemplate(action.copyTemplate, t);
@@ -289,9 +294,9 @@ function McpTaskRow({
   };
 
   return (
-    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""}`}>
+    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""} ${isRead ? "is-read" : ""}`}>
       <div className="mcp-row-wrap">
-        <button className="tk-row mcp-row" onClick={onOpen}>
+        <button className="tk-row mcp-row" onClick={() => { onMarkRead(); onOpen(); }}>
           <span className={`tk-tool ${badge.cls}${git?.mergeState === "merged" ? " merged" : ""}`} title={t.source || "MCP"}>
             {badgeIcon ? <Icon name={badgeIcon} size={11} strokeWidth={2.2} /> : badge.letter}
           </span>
@@ -547,9 +552,19 @@ function reconcileTabOrder(validIds: string[]): string[] {
   return validIds;
 }
 
+function loadReadMap(): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem("mcp-read-map") || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
 export function McpTasksPage() {
   const { mcpTasks, plugins, cfg, now } = useData();
   const [open, setOpen] = useState<string | null>(null);
+  const [readMap, setReadMap] = useState<Record<string, string>>(loadReadMap);
   const [tab, setTab] = useState<string>("all");
   const [subTab, setSubTab] = useState<string>("all");
   const [query, setQuery] = useState<string>("");
@@ -720,6 +735,15 @@ export function McpTasksPage() {
   const curPage = Math.min(page, totalPages);
   const shown = filtered.slice((curPage - 1) * pageSize, curPage * pageSize);
 
+  const markRead = (t: McpTask) => {
+    setReadMap((prev) => {
+      if (prev[t.id] === t.state) return prev;
+      const next = { ...prev, [t.id]: t.state };
+      try { localStorage.setItem("mcp-read-map", JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
+
   const goPage = (next: number) => {
     const clamped = Math.max(1, Math.min(totalPages, next));
     if (clamped === curPage) return;
@@ -824,7 +848,9 @@ export function McpTasksPage() {
             t={t}
             now={n}
             open={open === t.id}
+            isRead={readMap[t.id] === t.state}
             onOpen={() => setOpen(open === t.id ? null : t.id)}
+            onMarkRead={() => markRead(t)}
             taskActions={taskActions}
           />
         ))}

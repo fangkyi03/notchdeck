@@ -350,6 +350,8 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .mr-pill.err { background: color-mix(in srgb, #ff453a 18%, transparent); color: #ff453a; }
 .mr-pill.pending { background: color-mix(in srgb, #8e8e93 20%, transparent); color: var(--muted); }
 .tk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.mcp-tk.is-read .tk-title { color: #64d2ff; }
+.mcp-tk.is-read .tk-row { background: color-mix(in srgb, #64d2ff 6%, transparent); }
 .tk-lead-tag { display: inline-block; margin-right: 5px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 600; line-height: 1.5; vertical-align: middle; }
 .tk-lead-tag.hot { background: color-mix(in srgb, #ff453a 22%, transparent); color: #ff6961; border: 1px solid color-mix(in srgb, #ff453a 42%, transparent); }
 .tk-lead-tag.next { background: color-mix(in srgb, #ff9f0a 20%, transparent); color: #ffb340; border: 1px solid color-mix(in srgb, #ff9f0a 40%, transparent); }
