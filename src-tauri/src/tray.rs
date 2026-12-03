@@ -163,7 +163,7 @@ fn format_task_bar(t: &crate::mcp::McpTask, spotlight: bool) -> String {
         _ => String::new(),
     };
     let clean = strip_leading_bracket(&t.title);
-    let short = clip(clean, 14);
+    let short = clip(clean, 11);
     if status.is_empty() {
         format!("{icon} {short}")
     } else {
@@ -423,6 +423,20 @@ pub fn apply_display_mode(app: &AppHandle, cfg: &Value) {
     refresh(app);
 }
 
+#[cfg(target_os = "macos")]
+fn set_fixed_bar_width(tray: &tauri::tray::TrayIcon, fixed_width: Option<f64>) {
+    let _ = tray.with_inner_tray_icon(move |inner| {
+        if let Some(item) = inner.ns_status_item() {
+            let ptr = &*item as *const _ as *const objc2::runtime::AnyObject;
+            // -1.0 is NSVariableStatusItemLength (icon-only compact width)
+            let len: f64 = fixed_width.unwrap_or(-1.0);
+            unsafe {
+                let _: () = objc2::msg_send![ptr, setLength: len];
+            }
+        }
+    });
+}
+
 fn apply_title(app: &AppHandle, title: &str) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
@@ -435,7 +449,10 @@ fn apply_title(app: &AppHandle, title: &str) {
         st.last_title = title.to_string();
     }
     #[cfg(target_os = "macos")]
-    let _ = tray.set_title(if title.is_empty() { None } else { Some(title) });
+    {
+        set_fixed_bar_width(&tray, if title.is_empty() { None } else { Some(186.0) });
+        let _ = tray.set_title(if title.is_empty() { None } else { Some(title) });
+    }
     #[cfg(not(target_os = "macos"))]
     let _ = tray.set_tooltip(Some(if title.is_empty() { "NotchDeck" } else { title }));
 }
@@ -538,9 +555,11 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         });
     #[cfg(target_os = "macos")]
     if !title.is_empty() {
-        builder = builder.title(title);
+        builder = builder.title(&title);
     }
-    builder.build(app)?;
+    let built = builder.build(app)?;
+    #[cfg(target_os = "macos")]
+    set_fixed_bar_width(&built, if title.is_empty() { None } else { Some(186.0) });
     start_ticker_loop(app.clone());
     Ok(())
 }
