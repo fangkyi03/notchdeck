@@ -491,6 +491,7 @@ export function Island() {
             <div className="p-title">{meta.title[0]}<em>{meta.title[1]}</em></div>
             <div className="p-clock"><span>{fmtDate(now)}</span><b>{fmtClock(now, cfg.clock24)}</b></div>
             <div className="p-actions" onPointerDown={(e) => e.stopPropagation()}>
+              <span id="p-head-slot" className="p-head-slot" />
               {d.updateState.phase === "available" && (
                 <button
                   className="pill-btn p-upd-btn"

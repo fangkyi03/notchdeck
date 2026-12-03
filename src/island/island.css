@@ -53,9 +53,10 @@ input:focus { border-color: var(--accent); }
 /* ---------- panel ---------- */
 .panel { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 8px 14px 6px; opacity: 0; pointer-events: none; transition: opacity .16s; }
 .expanded .panel { opacity: 1; pointer-events: auto; transition-delay: .08s; }
-.p-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 26px; padding: 0 6px; cursor: grab; }
+.p-head { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; height: 26px; padding: 0 6px; cursor: grab; }
+.p-head-slot { display: inline-flex; align-items: center; gap: 4px; }
 .p-title { font-weight: 700; font-size: 13px; } .p-title em { font-style: normal; color: var(--accent); }
-.p-clock { display: flex; gap: 8px; align-items: baseline; color: var(--muted); font-size: 11px; } .p-clock b { color: var(--fg); font-size: 13px; }
+.p-clock { justify-self: center; white-space: nowrap; display: flex; gap: 8px; align-items: baseline; color: var(--muted); font-size: 11px; } .p-clock b { color: var(--fg); font-size: 13px; }
 .p-actions { justify-self: end; display: flex; align-items: center; gap: 4px; }
 .pill-btn.p-upd-btn { padding: 2px 8px; font-size: 11px; line-height: 1.4; border-radius: 7px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: #5ac8fa; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; white-space: nowrap; }
 .pill-btn.p-upd-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -397,9 +398,8 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .mcp-tab.on { color: var(--fg); background: var(--card); font-weight: 600; }
 .mcp-tab.dragging { opacity: .55; cursor: grabbing; background: color-mix(in srgb, var(--accent) 22%, var(--card)); color: var(--fg); }
 .mcp-tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: #ff453a; color: #fff; font-size: 10px; font-style: normal; font-weight: 700; line-height: 1; }
-.mcp-toolbar { display: flex; align-items: center; gap: 6px; padding: 0 2px 2px; flex-shrink: 0; min-height: 22px; }
-.mcp-subtabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
-.mcp-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
+.mcp-subtabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 0 2px 2px; flex-shrink: 0; }
+.mcp-tools { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .mcp-subtab { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--card) 55%, transparent); border: 1px solid transparent; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
 .mcp-subtab:hover { color: var(--fg); background: var(--card); }
 .mcp-subtab.on { color: var(--fg); background: color-mix(in srgb, var(--accent) 20%, var(--card)); border-color: color-mix(in srgb, var(--accent) 42%, transparent); font-weight: 600; }
