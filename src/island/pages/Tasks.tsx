@@ -865,82 +865,36 @@ export function McpTasksPage() {
             </button>
           ))}
         </div>
-        <button
-          className={`pill-btn mcp-multi-btn ${selectMode ? "on" : ""}`}
-          onClick={() => {
-            if (selectMode) {
-              setSelectMode(false);
-              setSelectedIds([]);
-            } else {
-              setSelectMode(true);
-              setOpen(null);
-            }
-          }}
-          title="开启多选模式，勾选多条需求后一键批量复制"
-        >
-          {selectMode ? "退出多选" : "多选"}
-        </button>
-        <button
-          className={`icon-btn mcp-search-toggle ${searchOpen || query ? "on" : ""}`}
-          onClick={() => {
-            if (searchOpen && !query) {
-              setSearchOpen(false);
-            } else {
-              setSearchOpen(true);
-              window.setTimeout(() => searchInputRef.current?.focus(), 0);
-            }
-          }}
-          title="搜索任务（#编号 / 关键词）"
-        >
-          <Icon name="search" size={12} />
-        </button>
-        {headerActions.map(({ pluginId, action }) => {
-          const key = `${pluginId}::${action.id}`;
-          const isBusy = headerBusy === key;
-          const isCopied = headerCopied === key;
-          return (
-            <button
-              key={key}
-              className={`pill-btn mcp-report-btn ${isCopied ? "ok" : ""}`}
-              disabled={Boolean(headerBusy)}
-              onClick={() => runHeaderAction(pluginId, action)}
-              title={action.title || action.label}
-            >
-              {isBusy ? "执行中…" : isCopied ? `已复制${action.label}` : action.label}
-            </button>
-          );
-        })}
-        {hasDoneMcp && <button className="pill-btn mcp-clear-btn" onClick={() => api.clearMcpTasks(false)}>清空已完成</button>}
       </div>
-      {(activeSubTabs.length > 0 || searchOpen || query) && (
-        <div className="mcp-subtabs">
-          {activeSubTabs.length > 0 && (
-            <>
-              <button
-                className={`mcp-subtab ${subTab === "all" ? "on" : ""}`}
-                onClick={() => { setSubTab("all"); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
-              >
-                <span>全部</span>
-                <i className="mcp-subtab-cnt">{tabFiltered.filter(isPending).length}</i>
-              </button>
-              {activeSubTabs.map((st) => {
-                const cnt = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id && isPending(t)).length;
-                const total = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id).length;
-                return (
-                  <button
-                    key={st.id}
-                    className={`mcp-subtab ${subTab === st.id ? "on" : ""}`}
-                    onClick={() => { setSubTab(st.id); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
-                    title={`共 ${total} 条，未完成 ${cnt} 条`}
-                  >
-                    <span>{st.label}</span>
-                    {total > 0 && <i className={`mcp-subtab-cnt ${cnt > 0 ? "active" : ""}`}>{cnt > 0 ? cnt : total}</i>}
-                  </button>
-                );
-              })}
-            </>
-          )}
-          {(searchOpen || query) && (
+      <div className="mcp-toolbar">
+        {activeSubTabs.length > 0 && (
+          <div className="mcp-subtabs">
+            <button
+              className={`mcp-subtab ${subTab === "all" ? "on" : ""}`}
+              onClick={() => { setSubTab("all"); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
+            >
+              <span>全部</span>
+              <i className="mcp-subtab-cnt">{tabFiltered.filter(isPending).length}</i>
+            </button>
+            {activeSubTabs.map((st) => {
+              const cnt = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id && isPending(t)).length;
+              const total = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id).length;
+              return (
+                <button
+                  key={st.id}
+                  className={`mcp-subtab ${subTab === st.id ? "on" : ""}`}
+                  onClick={() => { setSubTab(st.id); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
+                  title={`共 ${total} 条，未完成 ${cnt} 条`}
+                >
+                  <span>{st.label}</span>
+                  {total > 0 && <i className={`mcp-subtab-cnt ${cnt > 0 ? "active" : ""}`}>{cnt > 0 ? cnt : total}</i>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="mcp-tools">
+          {searchOpen || query ? (
             <div className="mcp-search">
               <input
                 ref={searchInputRef}
@@ -957,9 +911,52 @@ export function McpTasksPage() {
                 ×
               </button>
             </div>
+          ) : (
+            <button
+              className="icon-btn mcp-search-toggle"
+              onClick={() => {
+                setSearchOpen(true);
+                window.setTimeout(() => searchInputRef.current?.focus(), 0);
+              }}
+              title="搜索任务（#编号 / 关键词）"
+            >
+              <Icon name="search" size={12} />
+            </button>
           )}
+          <button
+            className={`pill-btn mcp-multi-btn ${selectMode ? "on" : ""}`}
+            onClick={() => {
+              if (selectMode) {
+                setSelectMode(false);
+                setSelectedIds([]);
+              } else {
+                setSelectMode(true);
+                setOpen(null);
+              }
+            }}
+            title="开启多选模式，勾选多条需求后一键批量复制"
+          >
+            {selectMode ? "退出多选" : "多选"}
+          </button>
+          {headerActions.map(({ pluginId, action }) => {
+            const key = `${pluginId}::${action.id}`;
+            const isBusy = headerBusy === key;
+            const isCopied = headerCopied === key;
+            return (
+              <button
+                key={key}
+                className={`pill-btn mcp-report-btn ${isCopied ? "ok" : ""}`}
+                disabled={Boolean(headerBusy)}
+                onClick={() => runHeaderAction(pluginId, action)}
+                title={action.title || action.label}
+              >
+                {isBusy ? "执行中…" : isCopied ? `已复制${action.label}` : action.label}
+              </button>
+            );
+          })}
+          {hasDoneMcp && <button className="pill-btn mcp-clear-btn" onClick={() => api.clearMcpTasks(false)}>清空已完成</button>}
         </div>
-      )}
+      </div>
       {selectMode && (
         <div className="mcp-batch-bar">
           <span className="small muted">{`已选 ${selectedIds.length} 项`}</span>

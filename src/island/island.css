@@ -390,16 +390,16 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .mcp-finish-btn.confirm { background: #30d158; color: #fff; font-weight: 600; border-color: #30d158; }
 .mcp-page { display: flex; flex-direction: column; gap: 6px; flex: 1; height: 100%; min-height: 0; }
 .mcp-page .tk-list { flex: 1; min-height: 0; }
-.mcp-tabs { display: flex; align-items: center; gap: 6px; padding: 0 2px 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-.mcp-tab-list { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; }
-.mcp-tab-list::-webkit-scrollbar { height: 0; }
-.mcp-tab { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 7px; font-size: 11.5px; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s, opacity .15s; cursor: grab; }
+.mcp-tabs { display: flex; align-items: center; gap: 4px; padding: 0 2px 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.mcp-tab-list { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+.mcp-tab { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 7px; font-size: 11.5px; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s, opacity .15s; cursor: pointer; }
 .mcp-tab:hover { color: var(--fg); background: var(--card); }
 .mcp-tab.on { color: var(--fg); background: var(--card); font-weight: 600; }
 .mcp-tab.dragging { opacity: .55; cursor: grabbing; background: color-mix(in srgb, var(--accent) 22%, var(--card)); color: var(--fg); }
 .mcp-tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: #ff453a; color: #fff; font-size: 10px; font-style: normal; font-weight: 700; line-height: 1; }
-.mcp-subtabs { display: flex; align-items: center; gap: 4px; padding: 0 2px 2px; flex-shrink: 0; overflow-x: auto; }
-.mcp-subtabs::-webkit-scrollbar { height: 0; }
+.mcp-toolbar { display: flex; align-items: center; gap: 6px; padding: 0 2px 2px; flex-shrink: 0; min-height: 22px; }
+.mcp-subtabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+.mcp-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
 .mcp-subtab { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--card) 55%, transparent); border: 1px solid transparent; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
 .mcp-subtab:hover { color: var(--fg); background: var(--card); }
 .mcp-subtab.on { color: var(--fg); background: color-mix(in srgb, var(--accent) 20%, var(--card)); border-color: color-mix(in srgb, var(--accent) 42%, transparent); font-weight: 600; }
@@ -407,8 +407,8 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .mcp-subtab-cnt.active { color: var(--accent); opacity: 1; font-weight: 700; }
 .mcp-clear-btn { flex-shrink: 0; font-size: 11px; padding: 2px 7px; }
 .mcp-search-toggle { width: 22px; height: 22px; flex-shrink: 0; }
-.mcp-search { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; margin-left: auto; }
-.mcp-search input { width: 168px; padding: 2px 20px 2px 8px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--fg); font-size: 11px; outline: none; }
+.mcp-search { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
+.mcp-search input { width: 148px; padding: 2px 20px 2px 8px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--fg); font-size: 11px; outline: none; }
 .mcp-search input::placeholder { color: var(--muted); opacity: .75; }
 .mcp-search-clr { position: absolute; right: 4px; width: 14px; height: 14px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); line-height: 1; }
 .mcp-search-clr:hover { color: var(--fg); background: var(--track); }

@@ -6,13 +6,43 @@
 //! - `"both"`    : both floating island and live menu bar text + dropdown
 
 use serde_json::Value;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager};
 
 pub const TRAY_ID: &str = "notchdeck-tray";
 static POPOVER_OPEN: AtomicBool = AtomicBool::new(false);
+
+struct TickerState {
+    initialized: bool,
+    /// id -> (updated_ts, state)
+    seen: HashMap<String, (i64, String)>,
+    /// Recently updated task spotlighted for a few seconds
+    spotlight: Option<(String, Instant)>,
+    tick: usize,
+    last_title: String,
+}
+
+impl Default for TickerState {
+    fn default() -> Self {
+        Self {
+            initialized: false,
+            seen: HashMap::new(),
+            spotlight: None,
+            tick: 0,
+            last_title: String::new(),
+        }
+    }
+}
+
+fn ticker() -> &'static Mutex<TickerState> {
+    static CELL: OnceLock<Mutex<TickerState>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(TickerState::default()))
+}
 
 pub fn is_popover_open() -> bool {
     POPOVER_OPEN.load(Ordering::SeqCst)
@@ -83,29 +113,172 @@ fn clip(s: &str, max: usize) -> String {
     }
 }
 
-fn bar_title(cfg: &Value, tasks: &[crate::mcp::McpTask]) -> String {
+fn strip_leading_bracket(s: &str) -> &str {
+    let mut cur = s.trim();
+    loop {
+        if let Some(rest) = cur.strip_prefix('【') {
+            if let Some(idx) = rest.find('】') {
+                cur = rest[idx + '】'.len_utf8()..].trim_start();
+                continue;
+            }
+        }
+        break;
+    }
+    if cur.is_empty() { s.trim() } else { cur }
+}
+
+fn format_task_bar(t: &crate::mcp::McpTask, spotlight: bool) -> String {
+    let icon = if spotlight {
+        match t.state.as_str() {
+            "done" => "✓",
+            "failed" => "✕",
+            "warning" => "!",
+            _ => "✦",
+        }
+    } else {
+        match t.state.as_str() {
+            "running" => "●",
+            "warning" => "!",
+            "failed" => "✕",
+            "pending" => "○",
+            "done" => "✓",
+            _ => "·",
+        }
+    };
+    let status = match t.state.as_str() {
+        "running" => {
+            if let Some(p) = t.progress {
+                format!("{}%", p.round() as i64)
+            } else if !t.steps.is_empty() {
+                let d = t.steps.iter().filter(|s| matches!(s.status.as_str(), "done" | "skipped")).count();
+                format!("{d}/{}", t.steps.len())
+            } else {
+                "进行中".into()
+            }
+        }
+        "warning" => "需关注".into(),
+        "failed" => "失败".into(),
+        "pending" => "待开始".into(),
+        "done" => "已完成".into(),
+        _ => String::new(),
+    };
+    let clean = strip_leading_bracket(&t.title);
+    let short = clip(clean, 14);
+    if status.is_empty() {
+        format!("{icon} {short}")
+    } else {
+        format!("{icon} {short} · {status}")
+    }
+}
+
+fn summary_bar(tasks: &[crate::mcp::McpTask]) -> String {
+    let running = tasks.iter().filter(|t| t.state == "running").count();
+    let pending = tasks.iter().filter(|t| t.state == "pending").count();
+    let warn = tasks.iter().filter(|t| t.state == "warning").count();
+    let failed = tasks.iter().filter(|t| t.state == "failed").count();
+
+    let mut parts: Vec<String> = Vec::new();
+    if running > 0 {
+        parts.push(format!("进行 {running}"));
+    }
+    if pending > 0 {
+        parts.push(format!("待办 {pending}"));
+    }
+    if warn > 0 {
+        parts.push(format!("!{warn}"));
+    }
+    if failed > 0 {
+        parts.push(format!("✕{failed}"));
+    }
+    if parts.is_empty() {
+        "MCP 0".into()
+    } else {
+        let icon = if failed > 0 {
+            "✕"
+        } else if warn > 0 {
+            "!"
+        } else if running > 0 {
+            "●"
+        } else {
+            "○"
+        };
+        format!("{icon} {}", parts.join(" · "))
+    }
+}
+
+fn bar_title(cfg: &Value, tasks: &[crate::mcp::McpTask], detect_updates: bool) -> String {
     if display_mode(cfg) == "island" {
         return String::new();
     }
-    let active_n = tasks
-        .iter()
-        .filter(|t| matches!(t.state.as_str(), "running" | "pending" | "warning"))
-        .count();
-    let has_warn = tasks.iter().any(|t| t.state == "warning");
-    let failed = tasks.iter().filter(|t| t.state == "failed").count();
-
-    if active_n > 0 {
-        let icon = if has_warn { "!" } else { "●" };
-        if failed > 0 {
-            format!("{icon} MCP {active_n} ✕{failed}")
-        } else {
-            format!("{icon} MCP {active_n}")
-        }
-    } else if failed > 0 {
-        format!("MCP 0 ✕{failed}")
-    } else {
-        "MCP 0".into()
+    if tasks.is_empty() {
+        return "MCP 0".into();
     }
+
+    let now = Instant::now();
+    let mut st = ticker().lock().unwrap();
+
+    if detect_updates {
+        if st.initialized {
+            let mut newest_changed: Option<&crate::mcp::McpTask> = None;
+            for t in tasks {
+                let changed = match st.seen.get(&t.id) {
+                    None => true,
+                    Some((prev_upd, prev_state)) => {
+                        t.state != *prev_state || t.updated != *prev_upd
+                    }
+                };
+                if changed
+                    && newest_changed
+                        .map(|cur| t.updated > cur.updated)
+                        .unwrap_or(true)
+                {
+                    newest_changed = Some(t);
+                }
+            }
+            if let Some(t) = newest_changed {
+                st.spotlight = Some((t.id.clone(), now + Duration::from_secs(8)));
+            }
+        }
+        st.seen.clear();
+        for t in tasks {
+            st.seen.insert(t.id.clone(), (t.updated, t.state.clone()));
+        }
+        st.initialized = true;
+    }
+
+    // 1. If a task was just updated within the last 8 seconds, spotlight it immediately
+    if let Some((ref spot_id, exp)) = st.spotlight {
+        if now < exp {
+            if let Some(t) = tasks.iter().find(|x| x.id == *spot_id) {
+                return format_task_bar(t, true);
+            }
+        } else {
+            st.spotlight = None;
+        }
+    }
+
+    // 2. Build dynamic rotation frames: running/warning -> failed -> pending -> summary
+    let mut by_recent: Vec<&crate::mcp::McpTask> = tasks.iter().collect();
+    by_recent.sort_by(|a, b| b.updated.cmp(&a.updated));
+
+    let mut frames: Vec<String> = Vec::new();
+    for t in by_recent
+        .iter()
+        .filter(|t| matches!(t.state.as_str(), "running" | "warning"))
+        .take(2)
+    {
+        frames.push(format_task_bar(t, false));
+    }
+    if let Some(t) = by_recent.iter().find(|t| t.state == "failed") {
+        frames.push(format_task_bar(t, false));
+    }
+    if let Some(t) = by_recent.iter().find(|t| t.state == "pending") {
+        frames.push(format_task_bar(t, false));
+    }
+    frames.push(summary_bar(tasks));
+
+    let idx = st.tick % frames.len();
+    frames[idx].clone()
 }
 
 fn task_menu_label(t: &crate::mcp::McpTask) -> String {
@@ -250,6 +423,23 @@ pub fn apply_display_mode(app: &AppHandle, cfg: &Value) {
     refresh(app);
 }
 
+fn apply_title(app: &AppHandle, title: &str) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    {
+        let mut st = ticker().lock().unwrap();
+        if st.last_title == title {
+            return;
+        }
+        st.last_title = title.to_string();
+    }
+    #[cfg(target_os = "macos")]
+    let _ = tray.set_title(if title.is_empty() { None } else { Some(title) });
+    #[cfg(not(target_os = "macos"))]
+    let _ = tray.set_tooltip(Some(if title.is_empty() { "NotchDeck" } else { title }));
+}
+
 /// Rebuild the tray title and dropdown menu from the latest config and MCP tasks.
 pub fn refresh(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
@@ -257,14 +447,32 @@ pub fn refresh(app: &AppHandle) {
     };
     let cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
     let tasks = crate::mcp::tasks();
-    let title = bar_title(&cfg, &tasks);
-    #[cfg(target_os = "macos")]
-    let _ = tray.set_title(if title.is_empty() { None } else { Some(title.as_str()) });
-    #[cfg(not(target_os = "macos"))]
-    let _ = tray.set_tooltip(Some(if title.is_empty() { "NotchDeck" } else { title.as_str() }));
+    let title = bar_title(&cfg, &tasks, true);
+    apply_title(app, &title);
     if let Ok(menu) = build_menu(app, &cfg, &tasks) {
         let _ = tray.set_menu(Some(menu));
     }
+}
+
+fn start_ticker_loop(app: AppHandle) {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(4));
+        let cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
+        if display_mode(&cfg) == "island" {
+            continue;
+        }
+        {
+            let mut st = ticker().lock().unwrap();
+            st.tick = st.tick.wrapping_add(1);
+        }
+        let tasks = crate::mcp::tasks();
+        let title = bar_title(&cfg, &tasks, false);
+        apply_title(&app, &title);
+    });
 }
 
 fn switch_mode(app: &AppHandle, mode: &str) {
@@ -280,7 +488,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
     let tasks = crate::mcp::tasks();
     let menu = build_menu(app, &cfg, &tasks)?;
-    let title = bar_title(&cfg, &tasks);
+    let title = bar_title(&cfg, &tasks, true);
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .icon(app.default_window_icon().unwrap().clone())
@@ -333,5 +541,6 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.title(title);
     }
     builder.build(app)?;
+    start_ticker_loop(app.clone());
     Ok(())
 }
