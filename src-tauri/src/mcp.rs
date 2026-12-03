@@ -393,6 +393,7 @@ fn gitlab_token() -> Option<String> {
     }
     #[cfg(not(windows))]
     {
+        // GUI apps on macOS start with a minimal env; check login shell first, then parse rc files (~/.zshrc etc.)
         if let Ok(out) = std::process::Command::new("/bin/zsh")
             .args(["-lc", "printf %s \"$GITLAB_TOKEN\""])
             .output()
@@ -401,6 +402,25 @@ fn gitlab_token() -> Option<String> {
                 let t = String::from_utf8_lossy(&out.stdout).trim().to_string();
                 if !t.is_empty() {
                     return Some(t);
+                }
+            }
+        }
+        if let Some(home) = dirs::home_dir() {
+            for rc in [".zshrc", ".zprofile", ".zshenv", ".bash_profile", ".bashrc"] {
+                if let Ok(text) = std::fs::read_to_string(home.join(rc)) {
+                    for line in text.lines() {
+                        let l = line.trim();
+                        if l.starts_with('#') {
+                            continue;
+                        }
+                        let rest = l.strip_prefix("export ").unwrap_or(l).trim();
+                        if let Some(val) = rest.strip_prefix("GITLAB_TOKEN=") {
+                            let val = val.split('#').next().unwrap_or("").trim().trim_matches(['"', '\'']);
+                            if !val.is_empty() {
+                                return Some(val.to_string());
+                            }
+                        }
+                    }
                 }
             }
         }

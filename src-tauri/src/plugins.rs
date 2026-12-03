@@ -505,10 +505,14 @@ fn expand_template(cmd: &str, plugin_dir: &str, task: Option<&crate::mcp::McpTas
 
 fn run_shell(cmd: &str) -> Result<String, String> {
     #[cfg(not(windows))]
-    let out = std::process::Command::new("/bin/zsh")
-        .args(["-lc", cmd])
-        .output()
-        .map_err(|e| format!("执行插件命令失败：{e}"))?;
+    let out = {
+        // GUI apps on macOS don't load ~/.zshrc in `-lc`; source it quietly if present so exported tokens/PATH are available.
+        let wrapped = format!("[ -f \"$HOME/.zshrc\" ] && source \"$HOME/.zshrc\" >/dev/null 2>&1 || true; {cmd}");
+        std::process::Command::new("/bin/zsh")
+            .args(["-lc", &wrapped])
+            .output()
+            .map_err(|e| format!("执行插件命令失败：{e}"))?
+    };
     #[cfg(windows)]
     let out = {
         use std::os::windows::process::CommandExt;
