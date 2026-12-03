@@ -755,8 +755,55 @@ export function McpTasksPage() {
     setOpen(null);
     if (listRef.current) listRef.current.scrollTop = 0;
   };
+  const goTabByDelta = (delta: number) => {
+    const idx = tabs.findIndex((x) => x.id === tab);
+    if (idx < 0 || tabs.length <= 1) return;
+    const nextIdx = (idx + delta + tabs.length) % tabs.length;
+    const nextId = tabs[nextIdx].id;
+    setTab(nextId);
+    setPage(1);
+    setOpen(null);
+    if (listRef.current) listRef.current.scrollTop = 0;
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>(`.mcp-tab[data-tab-id="${CSS.escape(nextId)}"]`)?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    }, 0);
+  };
+
+  const onListPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("input, textarea, pre, select")) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let dx = 0, swiping = false, cancelled = false;
+    const el = listRef.current;
+    const move = (ev: PointerEvent) => {
+      dx = ev.clientX - x0;
+      const dy = ev.clientY - y0;
+      if (!swiping && !cancelled) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) cancelled = true;
+        else if (Math.abs(dx) > 12) swiping = true;
+      }
+      if (swiping && el) {
+        el.style.transition = "none";
+        el.style.transform = `translateX(${dx * 0.35}px)`;
+        el.style.opacity = String(1 - Math.min(0.4, Math.abs(dx) / 360));
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (el) { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; }
+      if (!swiping) return;
+      const swallow = (ce: MouseEvent) => { ce.stopPropagation(); ce.preventDefault(); };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 80);
+      if (Math.abs(dx) > 55) goTabByDelta(dx < 0 ? 1 : -1);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   return (
-    <div className="tasks mcp-page" onWheel={(e) => e.stopPropagation()}>
+    <div className="tasks mcp-page no-swipe" onWheel={(e) => e.stopPropagation()}>
       <div className="mcp-tabs">
         <div className="mcp-tab-list">
           {tabs.map((x) => (
@@ -871,7 +918,7 @@ export function McpTasksPage() {
           <pre className="mcp-report-pre" data-notr>{headerOutput.text}</pre>
         </div>
       )}
-      <div className="tk-list scroll" ref={listRef}>
+      <div className="tk-list scroll" ref={listRef} onPointerDown={onListPointerDown}>
         {shown.map((t) => (
           <McpTaskRow
             key={t.id}
