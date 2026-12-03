@@ -7,13 +7,15 @@ import { useData } from "../data";
 
 const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
-/** "45 秒" / "12 分钟" / "2 小时 5 分" */
+/** "45 秒" / "12 分钟" / "2 小时 5 分" / "7 天" */
 export function dur(s: number): string {
   s = Math.max(0, Math.round(s));
   if (s < 60) return `${s} 秒`;
   const m = Math.floor(s / 60);
   if (m < 60) return `${m} 分钟`;
-  return `${Math.floor(m / 60)} 小时 ${m % 60} 分`;
+  const h = Math.floor(m / 60);
+  if (h >= 24) return `${Math.floor(h / 24)} 天`;
+  return `${h} 小时 ${m % 60} 分`;
 }
 function ago(t: number, now: number): string {
   const s = now - t;
@@ -568,6 +570,8 @@ export function McpTasksPage() {
   const [tab, setTab] = useState<string>("all");
   const [subTab, setSubTab] = useState<string>("all");
   const [query, setQuery] = useState<string>("");
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [dragTab, setDragTab] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [headerBusy, setHeaderBusy] = useState("");
@@ -772,16 +776,20 @@ export function McpTasksPage() {
             </button>
           ))}
         </div>
-        <div className="mcp-search">
-          <input
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setPage(1); }}
-            placeholder="搜索 #编号 / 关键词"
-          />
-          {query && (
-            <button className="mcp-search-clr" onClick={() => { setQuery(""); setPage(1); }} title="清空搜索">×</button>
-          )}
-        </div>
+        <button
+          className={`icon-btn mcp-search-toggle ${searchOpen || query ? "on" : ""}`}
+          onClick={() => {
+            if (searchOpen && !query) {
+              setSearchOpen(false);
+            } else {
+              setSearchOpen(true);
+              window.setTimeout(() => searchInputRef.current?.focus(), 0);
+            }
+          }}
+          title="搜索任务（#编号 / 关键词）"
+        >
+          <Icon name="search" size={12} />
+        </button>
         {headerActions.map(({ pluginId, action }) => {
           const key = `${pluginId}::${action.id}`;
           const isBusy = headerBusy === key;
@@ -800,30 +808,52 @@ export function McpTasksPage() {
         })}
         {hasDoneMcp && <button className="pill-btn mcp-clear-btn" onClick={() => api.clearMcpTasks(false)}>清空已完成</button>}
       </div>
-      {activeSubTabs.length > 0 && (
+      {(activeSubTabs.length > 0 || searchOpen || query) && (
         <div className="mcp-subtabs">
-          <button
-            className={`mcp-subtab ${subTab === "all" ? "on" : ""}`}
-            onClick={() => { setSubTab("all"); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
-          >
-            <span>全部</span>
-            <i className="mcp-subtab-cnt">{tabFiltered.filter(isPending).length}</i>
-          </button>
-          {activeSubTabs.map((st) => {
-            const cnt = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id && isPending(t)).length;
-            const total = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id).length;
-            return (
+          {activeSubTabs.length > 0 && (
+            <>
               <button
-                key={st.id}
-                className={`mcp-subtab ${subTab === st.id ? "on" : ""}`}
-                onClick={() => { setSubTab(st.id); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
-                title={`共 ${total} 条，未完成 ${cnt} 条`}
+                className={`mcp-subtab ${subTab === "all" ? "on" : ""}`}
+                onClick={() => { setSubTab("all"); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
               >
-                <span>{st.label}</span>
-                {total > 0 && <i className={`mcp-subtab-cnt ${cnt > 0 ? "active" : ""}`}>{cnt > 0 ? cnt : total}</i>}
+                <span>全部</span>
+                <i className="mcp-subtab-cnt">{tabFiltered.filter(isPending).length}</i>
               </button>
-            );
-          })}
+              {activeSubTabs.map((st) => {
+                const cnt = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id && isPending(t)).length;
+                const total = tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === st.id).length;
+                return (
+                  <button
+                    key={st.id}
+                    className={`mcp-subtab ${subTab === st.id ? "on" : ""}`}
+                    onClick={() => { setSubTab(st.id); setPage(1); setOpen(null); if (listRef.current) listRef.current.scrollTop = 0; }}
+                    title={`共 ${total} 条，未完成 ${cnt} 条`}
+                  >
+                    <span>{st.label}</span>
+                    {total > 0 && <i className={`mcp-subtab-cnt ${cnt > 0 ? "active" : ""}`}>{cnt > 0 ? cnt : total}</i>}
+                  </button>
+                );
+              })}
+            </>
+          )}
+          {(searchOpen || query) && (
+            <div className="mcp-search">
+              <input
+                ref={searchInputRef}
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+                onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); setSearchOpen(false); } }}
+                placeholder="搜索 #编号 / 关键词"
+              />
+              <button
+                className="mcp-search-clr"
+                onClick={() => { setQuery(""); setSearchOpen(false); setPage(1); }}
+                title="关闭搜索"
+              >
+                ×
+              </button>
+            </div>
+          )}
         </div>
       )}
       {headerErr && <div className="err-text small" style={{ padding: "0 4px" }} data-notr>{headerErr}</div>}

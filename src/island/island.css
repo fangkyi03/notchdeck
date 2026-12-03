@@ -337,7 +337,7 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .tasks.two { grid-template-columns: 1.5fr 1fr; }
 .tk-list, .bd-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
 .tk-list::-webkit-scrollbar, .bd-list::-webkit-scrollbar { width: 0; }
-.tk-row { display: grid; grid-template-columns: 18px 1fr auto 58px; gap: 8px; align-items: center; width: 100%; padding: 5px 6px; border-radius: 8px; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; font: inherit; }
+.tk-row { display: grid; grid-template-columns: 18px 1fr auto auto; gap: 8px; align-items: center; width: 100%; padding: 5px 6px; border-radius: 8px; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; font: inherit; }
 .tk-row:hover, .tk.open .tk-row { background: var(--card); }
 .tk-tool { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; }
 .tk-tool.claude { background: #d97757; } .tk-tool.codex { background: #2a9d6f; }
@@ -400,9 +400,9 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .mcp-subtab-cnt { font-style: normal; font-size: 10px; opacity: .75; }
 .mcp-subtab-cnt.active { color: var(--accent); opacity: 1; font-weight: 700; }
 .mcp-clear-btn { flex-shrink: 0; font-size: 11px; padding: 2px 7px; }
-.mcp-search { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
-.mcp-search input { width: 112px; padding: 2px 18px 2px 7px; border-radius: 7px; border: 1px solid var(--border); background: color-mix(in srgb, var(--card) 75%, transparent); color: var(--fg); font-size: 11px; outline: none; transition: width .16s, border-color .16s; }
-.mcp-search input:focus { width: 150px; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.mcp-search-toggle { width: 22px; height: 22px; flex-shrink: 0; }
+.mcp-search { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; margin-left: auto; }
+.mcp-search input { width: 168px; padding: 2px 20px 2px 8px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--fg); font-size: 11px; outline: none; }
 .mcp-search input::placeholder { color: var(--muted); opacity: .75; }
 .mcp-search-clr { position: absolute; right: 4px; width: 14px; height: 14px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); line-height: 1; }
 .mcp-search-clr:hover { color: var(--fg); background: var(--track); }
