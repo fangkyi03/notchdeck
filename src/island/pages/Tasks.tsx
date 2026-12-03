@@ -261,7 +261,16 @@ function McpTaskRow({
     setErr("");
     setActMsg("");
     api.runPluginAction(pluginId, action.id, t.id)
-      .then((msg) => setActMsg(msg))
+      .then((msg) => {
+        if (action.copyOutput) {
+          api.clipCopy(msg).then(() => {
+            setActCopied(key);
+            window.setTimeout(() => setActCopied((cur) => (cur === key ? "" : cur)), 1800);
+          });
+        } else {
+          setActMsg(msg);
+        }
+      })
       .catch((er) => setErr(String(er)))
       .finally(() => setActBusy(""));
   };
@@ -589,6 +598,9 @@ export function McpTasksPage() {
   const [selectMode, setSelectMode] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [batchCopied, setBatchCopied] = useState<number>(0);
+  const [batchBusy, setBatchBusy] = useState<string>("");
+  const [batchConfirm, setBatchConfirm] = useState<string>("");
+  const [batchMsg, setBatchMsg] = useState<string>("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [dragTab, setDragTab] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -626,6 +638,21 @@ export function McpTasksPage() {
     });
     setTab((cur) => (defaultTabIds.includes(cur) ? cur : "all"));
   }, [defaultTabIds]);
+
+  useEffect(() => {
+    const onFocusSearch = () => {
+      setTab("all");
+      setSubTab("all");
+      setSearchOpen(true);
+      setPage(1);
+      window.setTimeout(() => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }, 20);
+    };
+    window.addEventListener("notchdeck-mcp-search", onFocusSearch);
+    return () => window.removeEventListener("notchdeck-mcp-search", onFocusSearch);
+  }, []);
 
   const taskCategory = (t: McpTask): string => {
     for (const pt of pluginTabs) {
@@ -788,6 +815,37 @@ export function McpTasksPage() {
       setBatchCopied(picked.length);
       window.setTimeout(() => setBatchCopied(0), 2200);
     });
+  };
+
+  const activeTabOwner = useMemo(() => {
+    for (const p of enabledPlugins) {
+      const pt = p.tabs.find((x) => x.id === tab);
+      if (pt) return { pluginId: p.id, tab: pt };
+    }
+    return null;
+  }, [enabledPlugins, tab]);
+
+  const runBatchAction = (actionId: string, confirmNeeded?: boolean) => {
+    if (!activeTabOwner || !selectedIds.length || batchBusy) return;
+    if (confirmNeeded && batchConfirm !== actionId) {
+      setBatchConfirm(actionId);
+      setBatchMsg("");
+      setHeaderErr("");
+      window.setTimeout(() => setBatchConfirm((cur) => (cur === actionId ? "" : cur)), 4000);
+      return;
+    }
+    setBatchConfirm("");
+    setBatchBusy(actionId);
+    setBatchMsg("");
+    setHeaderErr("");
+    api.runPluginBatchAction(activeTabOwner.pluginId, activeTabOwner.tab.id, actionId, selectedIds)
+      .then((msg) => {
+        setBatchMsg(msg);
+        setSelectedIds([]);
+        window.setTimeout(() => setBatchMsg(""), 4000);
+      })
+      .catch((er) => setHeaderErr(String(er)))
+      .finally(() => setBatchBusy(""));
   };
 
   const goPage = (next: number) => {
@@ -976,6 +1034,27 @@ export function McpTasksPage() {
             <button className="pill-btn" onClick={() => setSelectedIds([])}>清空勾选</button>
           )}
           <span className="grow" />
+          {batchMsg && <span className="small" style={{ color: "#30d158" }} data-notr>{batchMsg}</span>}
+          {(activeTabOwner?.tab.batchActions || []).map((ba) => {
+            const isBusy = batchBusy === ba.id;
+            const isConfirm = batchConfirm === ba.id;
+            const cls = ba.style === "green"
+              ? `pill-btn mcp-finish-btn ${isConfirm ? "confirm" : ""}`
+              : ba.style === "blue"
+                ? `pill-btn mcp-deploy-btn ${isConfirm ? "confirm" : ""}`
+                : `pill-btn ${isConfirm ? "primary" : ""}`;
+            return (
+              <button
+                key={ba.id}
+                className={cls}
+                disabled={!selectedIds.length || Boolean(batchBusy)}
+                onClick={() => runBatchAction(ba.id, ba.confirm)}
+                title={ba.title || ba.label}
+              >
+                {isBusy ? "执行中…" : isConfirm ? (ba.confirmLabel || `确认${ba.label}?`) : `${ba.label} (${selectedIds.length})`}
+              </button>
+            );
+          })}
           <button
             className={`pill-btn primary ${batchCopied ? "mcp-copy-btn ok" : ""}`}
             disabled={!selectedIds.length}

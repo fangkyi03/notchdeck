@@ -39,6 +39,7 @@ export const api = {
   togglePlugin: (id: string, enabled: boolean) => invoke<LoadedPlugin[]>("toggle_plugin", { id, enabled }),
   openPluginsDir: () => invoke<void>("open_plugins_dir"),
   runPluginAction: (pluginId: string, actionId: string, taskId?: string) => invoke<string>("run_plugin_action", { pluginId, actionId, taskId: taskId ?? null }),
+  runPluginBatchAction: (pluginId: string, tabId: string, actionId: string, taskIds: string[]) => invoke<string>("run_plugin_batch_action", { pluginId, tabId, actionId, taskIds }),
   installPlugin: (manifest: unknown, files?: Record<string, string>) => invoke<LoadedPlugin>("install_plugin", { manifest, files: files ?? null }),
   installPluginFromUrl: (url: string) => invoke<LoadedPlugin>("install_plugin_from_url", { url }),
   removePlugin: (id: string) => invoke<LoadedPlugin[]>("remove_plugin", { id }),

@@ -228,6 +228,10 @@ export function Island() {
         open("translate");
       }
       else if (payload === "todo") open("todo");
+      else if (payload === "mcpSearch") {
+        open("mcp");
+        window.setTimeout(() => window.dispatchEvent(new CustomEvent("notchdeck-mcp-search")), 60);
+      }
       else if (payload === "prev-page") goRef.current(-1);
       else if (payload === "next-page") goRef.current(1);
     });

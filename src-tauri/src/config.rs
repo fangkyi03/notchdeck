@@ -20,7 +20,8 @@ pub fn defaults() -> Value {
             "toggle": "CommandOrControl+Shift+Space",
             "clipboard": "CommandOrControl+Shift+V",
             "translate": "CommandOrControl+Shift+T",
-            "todo": ""
+            "todo": "",
+            "mcpSearch": "CommandOrControl+Shift+K"
         },
         "expandMode": "hover",
         "hoverDelay": 120,

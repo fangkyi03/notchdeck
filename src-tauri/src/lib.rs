@@ -241,6 +241,11 @@ async fn run_plugin_action(app: AppHandle, plugin_id: String, action_id: String,
 }
 
 #[tauri::command]
+async fn run_plugin_batch_action(app: AppHandle, plugin_id: String, tab_id: String, action_id: String, task_ids: Vec<String>) -> Result<String, String> {
+    blocking(move || plugins::run_batch_action(&app, &plugin_id, &tab_id, &action_id, &task_ids)).await?
+}
+
+#[tauri::command]
 fn install_plugin(app: AppHandle, manifest: serde_json::Value, files: Option<std::collections::HashMap<String, String>>) -> Result<plugins::LoadedPlugin, String> {
     plugins::install_from_value(&app, manifest, files)
 }
@@ -534,7 +539,7 @@ pub fn run() {
             secret_set, secret_has, get_messages, open_message_app, set_click_through,
             shelf_info, shelf_action, drag_icon, translate_text, calendar_events, calendar_import, get_devices, get_agents, get_builds, refresh_builds, open_url, jenkins_params, jenkins_build, set_arrow_keys,
             get_mcp_tasks, get_mcp_status, remove_mcp_task, clear_mcp_tasks, refresh_mcp_task, merge_mcp_mr,
-            list_plugins, reload_plugins, toggle_plugin, open_plugins_dir, run_plugin_action, install_plugin, install_plugin_from_url, remove_plugin, hide_popover, resize_popover
+            list_plugins, reload_plugins, toggle_plugin, open_plugins_dir, run_plugin_action, run_plugin_batch_action, install_plugin, install_plugin_from_url, remove_plugin, hide_popover, resize_popover
         ])
         .setup(|app| {
             net::set_override(app.state::<AppState>().config.lock().unwrap().get("proxy").and_then(|v| v.as_str()).unwrap_or(""));

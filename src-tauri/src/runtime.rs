@@ -22,6 +22,17 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
                     let _ = app.emit_to("main", "shortcut", a);
                     return;
                 }
+                if a == "mcpSearch" {
+                    let cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
+                    if crate::tray::display_mode(&cfg) == "menubar" && !crate::tray::is_popover_open() {
+                        crate::tray::toggle_popover(app);
+                    } else if let Some(w) = app.get_webview_window("main") {
+                        let _ = w.show();
+                        let _ = w.set_focus();
+                    }
+                    let _ = app.emit_to("main", "shortcut", a);
+                    return;
+                }
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.show();
                 }

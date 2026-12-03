@@ -41,7 +41,7 @@ export type Config = {
   clickThrough: boolean;
   /** Seconds of inactivity before the collapsed island tucks into a thin line (0 = off). */
   idleHide: number;
-  shortcuts: Record<"toggle" | "clipboard" | "translate" | "todo", string>;
+  shortcuts: Record<"toggle" | "clipboard" | "translate" | "todo" | "mcpSearch", string>;
   translate: { provider: string; baseUrl: string; model: string; target: string };
   calendars: CalSource[];
   water: { enabled: boolean; goal: number; cup: number; interval: number; start: string; end: string };
@@ -213,6 +213,15 @@ export type PluginSubTab = {
   idPrefixes: string[];
   fallback: boolean;
 };
+export type PluginBatchAction = {
+  id: string;
+  label: string;
+  confirmLabel?: string;
+  title?: string;
+  style?: string;
+  confirm?: boolean;
+  command: string;
+};
 export type PluginTab = {
   id: string;
   label: string;
@@ -222,6 +231,7 @@ export type PluginTab = {
   subTabs?: PluginSubTab[];
   batchCopyHeader?: string;
   batchCopyLineTemplate?: string;
+  batchActions?: PluginBatchAction[];
 };
 export type PluginPoller = { id: string; intervalSec: number; command: string };
 export type PluginRefreshRule = { urlContains: string; source: string; command: string };
@@ -255,6 +265,7 @@ export type PluginTaskAction = {
   preMarkDone: boolean;
   match: ActionMatch;
   copyTemplate: string;
+  copyOutput?: boolean;
   command: string;
 };
 export type PollerStatus = {

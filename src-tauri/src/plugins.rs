@@ -35,6 +35,22 @@ pub struct PluginSubTab {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PluginBatchAction {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub confirm_label: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub style: String,
+    #[serde(default)]
+    pub confirm: bool,
+    pub command: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PluginTab {
     pub id: String,
     pub label: String,
@@ -50,6 +66,8 @@ pub struct PluginTab {
     pub batch_copy_header: String,
     #[serde(default)]
     pub batch_copy_line_template: String,
+    #[serde(default)]
+    pub batch_actions: Vec<PluginBatchAction>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -144,6 +162,9 @@ pub struct PluginTaskAction {
     /// If set, copies this template directly on the frontend without invoking a shell command.
     #[serde(default)]
     pub copy_template: String,
+    /// If true, copy command stdout directly to the clipboard on the frontend.
+    #[serde(default)]
+    pub copy_output: bool,
     /// Shell command to execute when clicked (supports {{id}}, {{numericId}}, {{title}}, {{url}}, {{targetBranch}}, {{pluginDir}}).
     #[serde(default)]
     pub command: String,
@@ -597,6 +618,72 @@ pub fn run_action(app: &AppHandle, plugin_id: &str, action_id: &str, task_id: Op
         }
     }
     Ok(if stdout.is_empty() { "操作已完成".into() } else { stdout })
+}
+
+/// Execute a tab-level batch action on multiple selected task IDs.
+pub fn run_batch_action(
+    app: &AppHandle,
+    plugin_id: &str,
+    tab_id: &str,
+    action_id: &str,
+    task_ids: &[String],
+) -> Result<String, String> {
+    if task_ids.is_empty() {
+        return Err("请先勾选至少一条任务".into());
+    }
+    let plugin = PLUGINS
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|p| p.manifest.id == plugin_id && p.enabled)
+        .cloned()
+        .ok_or_else(|| format!("插件未启用或不存在：{plugin_id}"))?;
+    let tab = plugin
+        .manifest
+        .tabs
+        .iter()
+        .find(|t| t.id == tab_id)
+        .ok_or_else(|| format!("未找到插件标签页：{tab_id}"))?;
+    let act = tab
+        .batch_actions
+        .iter()
+        .find(|a| a.id == action_id)
+        .ok_or_else(|| format!("未找到批量操作：{action_id}"))?;
+    if act.command.trim().is_empty() {
+        return Err("该批量操作未配置 command".into());
+    }
+
+    let all_tasks = crate::mcp::tasks();
+    let mut escaped_ids: Vec<String> = Vec::new();
+    let mut escaped_num_ids: Vec<String> = Vec::new();
+    for tid in task_ids {
+        escaped_ids.push(sh_escape(tid));
+        let url = all_tasks
+            .iter()
+            .find(|t| t.id == *tid)
+            .map(|t| t.url.as_str())
+            .unwrap_or("");
+        let nid = extract_numeric_id(tid, url);
+        if !nid.is_empty() {
+            escaped_num_ids.push(sh_escape(&nid));
+        }
+    }
+
+    let cmd = act
+        .command
+        .replace("{{pluginDir}}", &sh_escape(&plugin.dir))
+        .replace("{{ids}}", &escaped_ids.join(" "))
+        .replace("{{numericIds}}", &escaped_num_ids.join(" "));
+
+    let stdout = run_shell(&cmd)?;
+    let list = crate::mcp::tasks();
+    let _ = app.emit("mcp-tasks-changed", &list);
+    if let Ok(v) = serde_json::from_str::<Value>(&stdout) {
+        if let Some(m) = v.get("message").and_then(|x| x.as_str()) {
+            return Ok(m.to_string());
+        }
+    }
+    Ok(if stdout.is_empty() { "批量操作已完成".into() } else { stdout })
 }
 
 /// Background scheduler that runs every enabled plugin's `pollers` at their configured intervals.

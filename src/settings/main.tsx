@@ -125,7 +125,7 @@ function App({ initial }: { initial: Config }) {
         <h2 style={{ marginTop: 24 }}>快捷键</h2>
         <p className="hint">点击输入框后直接按下组合键；按 Backspace 清除。</p>
         {problems.length > 0 && <div className="problems">{problems.map((p) => <div key={p}>{p}</div>)}</div>}
-        {([["toggle", "展开 / 收起小岛"], ["clipboard", "打开剪贴板"], ["translate", "翻译剪贴板内容"], ["todo", "打开待办"]] as const).map(([k, label]) => (
+        {([["toggle", "展开 / 收起小岛"], ["mcpSearch", "直达搜索 MCP 任务"], ["clipboard", "打开剪贴板"], ["translate", "翻译剪贴板内容"], ["todo", "打开待办"]] as const).map(([k, label]) => (
           <Row key={k} label={label}><ShortcutInput value={cfg.shortcuts[k]} set={(v) => set({ shortcuts: { ...cfg.shortcuts, [k]: v } })} /></Row>
         ))}
       </>;
