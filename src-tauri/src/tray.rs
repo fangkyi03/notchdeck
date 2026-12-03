@@ -113,7 +113,11 @@ pub fn display_mode(cfg: &Value) -> &str {
 }
 
 fn clip(s: &str, max: usize) -> String {
-    let s = s.trim();
+    let single: String = s
+        .chars()
+        .map(|c| if c == '\n' || c == '\r' || c == '\t' { ' ' } else { c })
+        .collect();
+    let s = single.trim();
     if s.chars().count() <= max {
         s.to_string()
     } else {
@@ -440,6 +444,16 @@ fn set_fixed_bar_width(tray: &tauri::tray::TrayIcon, fixed_width: Option<f64>) {
             let len: f64 = fixed_width.unwrap_or(-1.0);
             unsafe {
                 let _: () = objc2::msg_send![ptr, setLength: len];
+                let btn: *const objc2::runtime::AnyObject = objc2::msg_send![ptr, button];
+                if !btn.is_null() {
+                    let cell: *const objc2::runtime::AnyObject = objc2::msg_send![btn, cell];
+                    if !cell.is_null() {
+                        // Force single-line rendering with tail truncation (NSLineBreakByTruncatingTail = 4)
+                        let _: () = objc2::msg_send![cell, setUsesSingleLineMode: true];
+                        let _: () = objc2::msg_send![cell, setWraps: false];
+                        let _: () = objc2::msg_send![cell, setLineBreakMode: 4usize];
+                    }
+                }
             }
         }
     });
