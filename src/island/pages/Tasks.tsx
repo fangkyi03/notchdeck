@@ -167,6 +167,9 @@ function McpTaskRow({
   now,
   open,
   isRead,
+  selectMode,
+  selected,
+  onToggleSelect,
   onOpen,
   onMarkRead,
   taskActions,
@@ -175,6 +178,9 @@ function McpTaskRow({
   now: number;
   open: boolean;
   isRead: boolean;
+  selectMode: boolean;
+  selected: boolean;
+  onToggleSelect: () => void;
   onOpen: () => void;
   onMarkRead: () => void;
   taskActions: BoundTaskAction[];
@@ -296,9 +302,18 @@ function McpTaskRow({
   };
 
   return (
-    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""} ${isRead ? "is-read" : ""}`}>
+    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""} ${isRead ? "is-read" : ""} ${selected ? "selected" : ""}`}>
       <div className="mcp-row-wrap">
-        <button className="tk-row mcp-row" onClick={() => { onMarkRead(); onOpen(); }}>
+        {selectMode && (
+          <button
+            className={`mcp-sel-box ${selected ? "on" : ""}`}
+            onClick={(e) => { e.stopPropagation(); onToggleSelect(); }}
+            title={selected ? "取消选择" : "勾选此项"}
+          >
+            {selected ? "✓" : ""}
+          </button>
+        )}
+        <button className="tk-row mcp-row" onClick={() => { if (selectMode) { onToggleSelect(); } else { onMarkRead(); onOpen(); } }}>
           <span className={`tk-tool ${badge.cls}${git?.mergeState === "merged" ? " merged" : ""}`} title={t.source || "MCP"}>
             {badgeIcon ? <Icon name={badgeIcon} size={11} strokeWidth={2.2} /> : badge.letter}
           </span>
@@ -571,6 +586,9 @@ export function McpTasksPage() {
   const [subTab, setSubTab] = useState<string>("all");
   const [query, setQuery] = useState<string>("");
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [selectMode, setSelectMode] = useState<boolean>(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchCopied, setBatchCopied] = useState<number>(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [dragTab, setDragTab] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -748,6 +766,26 @@ export function McpTasksPage() {
     });
   };
 
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const copySelectedBatch = () => {
+    const picked = selectedIds
+      .map((id) => mcpTasks.find((t) => t.id === id))
+      .filter((t): t is McpTask => Boolean(t));
+    if (!picked.length) return;
+    const lines = picked.map((t) => {
+      const copyAct = taskActions.find(({ action }) => action.copyTemplate && matchesAction(t, action.match));
+      const txt = copyAct ? expandCopyTemplate(copyAct.action.copyTemplate, t) : t.title;
+      return txt || t.title;
+    });
+    api.clipCopy(lines.join("\n")).then(() => {
+      setBatchCopied(picked.length);
+      window.setTimeout(() => setBatchCopied(0), 2200);
+    });
+  };
+
   const goPage = (next: number) => {
     const clamped = Math.max(1, Math.min(totalPages, next));
     if (clamped === curPage) return;
@@ -823,6 +861,21 @@ export function McpTasksPage() {
             </button>
           ))}
         </div>
+        <button
+          className={`pill-btn mcp-multi-btn ${selectMode ? "on" : ""}`}
+          onClick={() => {
+            if (selectMode) {
+              setSelectMode(false);
+              setSelectedIds([]);
+            } else {
+              setSelectMode(true);
+              setOpen(null);
+            }
+          }}
+          title="开启多选模式，勾选多条需求后一键批量复制"
+        >
+          {selectMode ? "退出多选" : "多选"}
+        </button>
         <button
           className={`icon-btn mcp-search-toggle ${searchOpen || query ? "on" : ""}`}
           onClick={() => {
@@ -903,6 +956,35 @@ export function McpTasksPage() {
           )}
         </div>
       )}
+      {selectMode && (
+        <div className="mcp-batch-bar">
+          <span className="small muted">{`已选 ${selectedIds.length} 项`}</span>
+          <button
+            className="pill-btn"
+            onClick={() => {
+              const pageIds = shown.map((t) => t.id);
+              const allOn = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+              setSelectedIds((prev) =>
+                allOn ? prev.filter((id) => !pageIds.includes(id)) : Array.from(new Set([...prev, ...pageIds]))
+              );
+            }}
+          >
+            {shown.length > 0 && shown.every((t) => selectedIds.includes(t.id)) ? "取消本页全选" : "全选本页"}
+          </button>
+          {selectedIds.length > 0 && (
+            <button className="pill-btn" onClick={() => setSelectedIds([])}>清空勾选</button>
+          )}
+          <span className="grow" />
+          <button
+            className={`pill-btn primary ${batchCopied ? "mcp-copy-btn ok" : ""}`}
+            disabled={!selectedIds.length}
+            onClick={copySelectedBatch}
+            title="按顺序拼接每条任务的复制指令（换行分隔）并复制到剪贴板"
+          >
+            {batchCopied ? `已复制 ${batchCopied} 条` : `批量复制 (${selectedIds.length})`}
+          </button>
+        </div>
+      )}
       {headerErr && <div className="err-text small" style={{ padding: "0 4px" }} data-notr>{headerErr}</div>}
       {headerOutput && (
         <div className="mcp-report-box">
@@ -926,6 +1008,9 @@ export function McpTasksPage() {
             now={n}
             open={open === t.id}
             isRead={readMap[t.id] === t.state}
+            selectMode={selectMode}
+            selected={selectedIds.includes(t.id)}
+            onToggleSelect={() => toggleSelect(t.id)}
             onOpen={() => setOpen(open === t.id ? null : t.id)}
             onMarkRead={() => markRead(t)}
             taskActions={taskActions}
