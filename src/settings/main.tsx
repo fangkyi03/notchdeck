@@ -596,6 +596,7 @@ function AboutSection({ cfg, set }: { cfg: Config; set: (p: Partial<Config>) => 
     try {
       const u = await check();
       upd.current = u;
+      if (u) emit("update-available", u.version).catch(() => {});
       setState(u ? { phase: "available", text: `${u.version}${u.body ? `\n${u.body}` : ""}` } : { phase: "none" });
     } catch (e) {
       setState({ phase: "error", text: String(e) });

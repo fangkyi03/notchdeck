@@ -406,6 +406,8 @@ export function DataProvider({ initial, children }: { initial: Config; children:
         }
       })
       .catch((e) => {
+        // Allow retry after 30s if transient network/CI-upload error occurred
+        lastCheckAt.current = Date.now() - 150_000;
         if (force) setUpdateState({ phase: "error", error: String(e) });
       })
       .finally(() => {
@@ -442,8 +444,9 @@ export function DataProvider({ initial, children }: { initial: Config; children:
 
   useEffect(() => {
     const first = setTimeout(() => checkUpdate(false), 3_000);
-    const id = setInterval(() => checkUpdate(false), 6 * 3600_000);
-    return () => { clearTimeout(first); clearInterval(id); };
+    const id = setInterval(() => checkUpdate(false), 15 * 60_000);
+    const un = listen("update-available", () => checkUpdate(true));
+    return () => { clearTimeout(first); clearInterval(id); un.then((f) => f()); };
   }, [checkUpdate]);
 
   /* ---- devices & system status ---- */
