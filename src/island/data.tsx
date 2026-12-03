@@ -159,9 +159,16 @@ export function DataProvider({ initial, children }: { initial: Config; children:
     return () => { un.then((f) => f()); };
   }, []);
 
-  /* ---- system ---- */
+  /* ---- system (only when visible and enabled) ---- */
+  const needSys = useMemo(() => {
+    const sysCompact = cfg.compact.items.some((i) => i === "cores" || i === "cpu" || i === "mem" || i === "gpu" || i === "net");
+    const sysPage = cfg.pages.some((p) => p.id === "monitor" && p.enabled);
+    return sysCompact || sysPage;
+  }, [cfg.compact.items, cfg.pages]);
   useEffect(() => {
+    if (!needSys) return;
     const tick = async () => {
+      if (document.hidden) return;
       try {
         const s = await api.sys();
         setSys(s);
@@ -178,9 +185,9 @@ export function DataProvider({ initial, children }: { initial: Config; children:
       } catch (e) { console.error(e); }
     };
     tick();
-    const id = setInterval(tick, 1000);
+    const id = setInterval(tick, 2000);
     return () => clearInterval(id);
-  }, []);
+  }, [needSys]);
 
   /* ---- AI usage ---- */
   const refreshUsage = useCallback(async (force = false) => {
@@ -209,9 +216,16 @@ export function DataProvider({ initial, children }: { initial: Config; children:
     }
   }, [cols, cfg.compact.alerts, pushAlert]);
 
-  /* ---- media + lyrics ---- */
+  /* ---- media + lyrics (only when visible and enabled) ---- */
+  const needMedia = useMemo(() => {
+    const mediaCompact = cfg.compact.items.some((i) => i === "music" || i === "lyric" || i === "eq");
+    const mediaPage = cfg.pages.some((p) => p.id === "music" && p.enabled);
+    return mediaCompact || mediaPage;
+  }, [cfg.compact.items, cfg.pages]);
   useEffect(() => {
+    if (!needMedia) return;
     const tick = async () => {
+      if (document.hidden) return;
       try {
         const m = await api.media();
         mediaAt.current = performance.now();
@@ -219,9 +233,9 @@ export function DataProvider({ initial, children }: { initial: Config; children:
       } catch (e) { console.error(e); }
     };
     tick();
-    const id = setInterval(tick, 1500);
+    const id = setInterval(tick, 3000);
     return () => clearInterval(id);
-  }, []);
+  }, [needMedia]);
   const trackKey = media ? `${media.title}|${media.artist}` : "";
   useEffect(() => {
     setLyrics([]);
@@ -232,11 +246,16 @@ export function DataProvider({ initial, children }: { initial: Config; children:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackKey]);
 
-  /* ---- clock (250ms so lyrics/progress feel live) ---- */
+  /* ---- adaptive clock (avoids 4Hz full-tree React re-renders when idle) ---- */
+  const clockMs = media?.playing && lyrics.length > 0 ? 500 : (focus.running || media?.playing) ? 1000 : 4000;
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 250);
-    return () => clearInterval(id);
-  }, []);
+    const id = setInterval(() => {
+      if (!document.hidden) setNow(new Date());
+    }, clockMs);
+    const onVis = () => { if (!document.hidden) setNow(new Date()); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+  }, [clockMs]);
   const position = media ? Math.min(media.duration || Infinity, media.position + (media.playing ? (performance.now() - mediaAt.current) / 1000 : 0)) : 0;
   const lyricIndex = useMemo(() => {
     let i = -1;

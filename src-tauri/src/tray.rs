@@ -52,13 +52,21 @@ pub fn close_popover(app: &AppHandle) {
     if !POPOVER_OPEN.swap(false, Ordering::SeqCst) {
         return;
     }
-    let _ = app.emit_to("main", "popover-mode", false);
-    let cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
-    if display_mode(&cfg) == "menubar" {
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.hide();
+    let _ = app.emit_to("main", "popover-closing", true);
+    let h = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(170));
+        if is_popover_open() {
+            return;
         }
-    }
+        let _ = h.emit_to("main", "popover-mode", false);
+        let cfg = h.state::<crate::AppState>().config.lock().unwrap().clone();
+        if display_mode(&cfg) == "menubar" {
+            if let Some(w) = h.get_webview_window("main") {
+                let _ = w.hide();
+            }
+        }
+    });
 }
 
 pub fn toggle_popover(app: &AppHandle) {

@@ -474,14 +474,15 @@ fn spawn_watchers(app: AppHandle) {
         let mut hidden = false;
         let mut tick = 0u32;
         loop {
-            std::thread::sleep(Duration::from_millis(60));
+            let sleep_ms = if hidden || tray::is_popover_open() { 350 } else { 80 };
+            std::thread::sleep(Duration::from_millis(sleep_ms));
             tick = tick.wrapping_add(1);
             let Some(win) = app.get_webview_window("main") else { continue };
 
             if tray::is_popover_open() {
                 continue;
             }
-            if tick.is_multiple_of(12) {
+            if tick.is_multiple_of(if hidden { 3 } else { 10 }) {
                 let (menubar_only, hide_fs) = {
                     let state = app.state::<AppState>();
                     let c = state.config.lock().unwrap();

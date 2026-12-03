@@ -36,6 +36,7 @@ export function Island() {
   const { cfg, setCfg, now } = d;
   const [expanded, setExpanded] = useState(false);
   const [popover, setPopover] = useState(false);
+  const [popoverClosing, setPopoverClosing] = useState(false);
   const popoverRef = useRef(false);
   popoverRef.current = popover;
   const holdHover = useRef(false);
@@ -138,14 +139,18 @@ export function Island() {
   }, [collapsed.w, collapsed.h, expanded, popover, shoulder, s, y, dock, replace]);
 
   useEffect(() => {
-    const un = listen<boolean>("popover-mode", ({ payload }) => {
+    const un1 = listen<boolean>("popover-mode", ({ payload }) => {
       clearTimeout(timers.current.open);
       clearTimeout(timers.current.close);
       clearTimeout(timers.current.shrink);
+      setPopoverClosing(false);
       setPopover(payload);
       setExpanded(payload);
     });
-    return () => { un.then((f) => f()); };
+    const un2 = listen<boolean>("popover-closing", () => {
+      setPopoverClosing(true);
+    });
+    return () => { un1.then((f) => f()); un2.then((f) => f()); };
   }, []);
 
   useEffect(() => {
@@ -170,8 +175,7 @@ export function Island() {
   const collapse = useCallback(() => {
     clearTimeout(timers.current.open);
     if (popoverRef.current) {
-      setPopover(false);
-      setExpanded(false);
+      setPopoverClosing(true);
       invoke("hide_popover").catch(() => {});
       return;
     }
@@ -457,7 +461,7 @@ export function Island() {
   return (
     <div className="stage" style={s === 1 ? undefined : { zoom: s }}>
       <div
-        className={`body ${dropping ? "dropping" : ""} ${popover ? "popover" : ""} ${toastOpen ? "toast-open" : ""} ${!expanded && !toastOpen && mcpRunning ? "mcp-glow-run" : ""} ${!expanded && !toastOpen && mcpWarning ? "mcp-glow-warn" : ""} ${(tucked || lineMode) && !expanded && !toastOpen ? "tucked" : ""} ${lineMode && !toastOpen ? "line-shape" : ""} ${expanded ? "expanded" : "collapsed"} ${floating ? "floating" : "docked"} dock-${dock}`}
+        className={`body ${dropping ? "dropping" : ""} ${popover ? "popover" : ""} ${popoverClosing ? "closing" : ""} ${toastOpen ? "toast-open" : ""} ${!expanded && !toastOpen && mcpRunning ? "mcp-glow-run" : ""} ${!expanded && !toastOpen && mcpWarning ? "mcp-glow-warn" : ""} ${(tucked || lineMode) && !expanded && !toastOpen ? "tucked" : ""} ${lineMode && !toastOpen ? "line-shape" : ""} ${expanded ? "expanded" : "collapsed"} ${floating ? "floating" : "docked"} dock-${dock}`}
         style={{ width: Math.round(body.w / 2) * 2, height: Math.round(body.h), borderRadius, ["--alpha" as string]: `${Math.round(cfg.opacity * 100)}%` }}
         onPointerDown={!expanded && !toastOpen ? onDragStart : undefined}
         onWheel={expanded ? onWheel : undefined}

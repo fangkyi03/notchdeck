@@ -17,7 +17,10 @@ input:focus { border-color: var(--accent); }
   transition: width .28s cubic-bezier(.32,.9,.3,1), height .28s cubic-bezier(.32,.9,.3,1), border-radius .28s;
 }
 .body.floating { box-shadow: 0 6px 24px rgba(0,0,0,.28); }
-.body.popover { left: 0; top: 0; transform: none; box-shadow: 0 14px 40px rgba(0,0,0,.48), 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent); }
+.body.popover { left: 0; top: 0; transform: none; transform-origin: top center; box-shadow: 0 14px 40px rgba(0,0,0,.48), 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent); animation: popoverIn .2s cubic-bezier(.22, 1, .36, 1) both; }
+.body.popover.closing { pointer-events: none; animation: popoverOut .16s cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes popoverIn { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes popoverOut { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-8px) scale(.96); } }
 .body.collapsed { cursor: grab; }
 :root[data-glass] .body { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 28px rgba(0,0,0,.25); }
 :root[data-glass="light"] .body { background-image: linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,.05) 55%); }
@@ -471,9 +474,8 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .c-mcp-bar i { display: block; height: 100%; border-radius: 1px; background: var(--accent); transition: width .4s ease; }
 .c-mcp-stat { display: inline-flex; align-items: center; gap: 5px; padding-left: 5px; border-left: 1px solid var(--border); }
 .c-mcp-idx { font-size: 10px; color: var(--muted); }
-.body.mcp-glow-run { box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 32%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent); animation: mcpBreath 2.4s ease-in-out infinite; }
-.body.mcp-glow-warn { box-shadow: 0 4px 16px rgba(255, 159, 10, .28), 0 0 0 1px rgba(255, 159, 10, .45); }
-@keyframes mcpBreath { 0%, 100% { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 20%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); } 50% { box-shadow: 0 4px 22px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); } }
+.body.mcp-glow-run { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 26%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+.body.mcp-glow-warn { box-shadow: 0 4px 14px rgba(255, 159, 10, .24), 0 0 0 1px rgba(255, 159, 10, .42); }
 .mcp-toast:hover .mcp-toast-bar { animation-play-state: paused; }
 .p-page { transition: transform .18s ease, opacity .18s ease; }
 .bd-wrap.open .bd { background: var(--card); }
