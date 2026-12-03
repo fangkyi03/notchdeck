@@ -775,12 +775,16 @@ export function McpTasksPage() {
       .map((id) => mcpTasks.find((t) => t.id === id))
       .filter((t): t is McpTask => Boolean(t));
     if (!picked.length) return;
+    const lineTpl = activePluginTab?.batchCopyLineTemplate?.trim() || "";
+    const header = activePluginTab?.batchCopyHeader?.trim() || "";
     const lines = picked.map((t) => {
+      if (lineTpl) return expandCopyTemplate(lineTpl, t) || t.title;
       const copyAct = taskActions.find(({ action }) => action.copyTemplate && matchesAction(t, action.match));
       const txt = copyAct ? expandCopyTemplate(copyAct.action.copyTemplate, t) : t.title;
       return txt || t.title;
     });
-    api.clipCopy(lines.join("\n")).then(() => {
+    const out = header ? `${header}\n${lines.join("\n")}` : lines.join("\n");
+    api.clipCopy(out).then(() => {
       setBatchCopied(picked.length);
       window.setTimeout(() => setBatchCopied(0), 2200);
     });

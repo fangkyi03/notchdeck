@@ -220,6 +220,8 @@ export type PluginTab = {
   idPrefixes: string[];
   excludeFromAllBadge: boolean;
   subTabs?: PluginSubTab[];
+  batchCopyHeader?: string;
+  batchCopyLineTemplate?: string;
 };
 export type PluginPoller = { id: string; intervalSec: number; command: string };
 export type PluginRefreshRule = { urlContains: string; source: string; command: string };

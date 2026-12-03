@@ -46,6 +46,10 @@ pub struct PluginTab {
     pub exclude_from_all_badge: bool,
     #[serde(default)]
     pub sub_tabs: Vec<PluginSubTab>,
+    #[serde(default)]
+    pub batch_copy_header: String,
+    #[serde(default)]
+    pub batch_copy_line_template: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
