@@ -174,12 +174,13 @@ export function Island() {
 
   const collapse = useCallback(() => {
     clearTimeout(timers.current.open);
+    if (busy.current) return;
     if (popoverRef.current) {
       setPopoverClosing(true);
       invoke("hide_popover").catch(() => {});
       return;
     }
-    if (!expandedRef.current || busy.current) return;
+    if (!expandedRef.current) return;
     setExpanded(false);
     lastActive.current = Date.now();
     if (cfg.clickThrough) api.setClickThrough(true);
@@ -285,7 +286,7 @@ export function Island() {
       if (e.key === "ArrowRight") go(1);
       if (e.key === "ArrowLeft") go(-1);
     };
-    const blur = () => { if (expandedRef.current) timers.current.close = window.setTimeout(collapse, popoverRef.current ? 60 : 400); };
+    const blur = () => { if (expandedRef.current && !busy.current) timers.current.close = window.setTimeout(collapse, popoverRef.current ? 60 : 400); };
     window.addEventListener("keydown", key);
     window.addEventListener("blur", blur);
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("blur", blur); };
