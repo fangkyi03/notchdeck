@@ -17,10 +17,10 @@ input:focus { border-color: var(--accent); }
   transition: width .28s cubic-bezier(.32,.9,.3,1), height .28s cubic-bezier(.32,.9,.3,1), border-radius .28s;
 }
 .body.floating { box-shadow: 0 6px 24px rgba(0,0,0,.28); }
-.body.popover { left: 0; top: 0; transform: none; transform-origin: top center; box-shadow: 0 14px 40px rgba(0,0,0,.48), 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent); animation: popoverIn .2s cubic-bezier(.22, 1, .36, 1) both; }
-.body.popover.closing { pointer-events: none; animation: popoverOut .16s cubic-bezier(.4, 0, 1, 1) forwards; }
-@keyframes popoverIn { from { opacity: 0; transform: translateY(-10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes popoverOut { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-8px) scale(.96); } }
+.body.popover { left: 0; top: 0; transform: none; transform-origin: top center; will-change: transform, opacity; box-shadow: 0 14px 40px rgba(0,0,0,.48), 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent); animation: popoverIn .22s cubic-bezier(.22, 1, .36, 1) both; }
+.body.popover.closing { pointer-events: none; animation: popoverOut .22s cubic-bezier(.32, .72, 0, 1) forwards; }
+@keyframes popoverIn { from { opacity: 0; transform: translateY(-12px) scale(.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes popoverOut { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-12px) scale(.95); } }
 .body.collapsed { cursor: grab; }
 :root[data-glass] .body { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 28px rgba(0,0,0,.25); }
 :root[data-glass="light"] .body { background-image: linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,.05) 55%); }

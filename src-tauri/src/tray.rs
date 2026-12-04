@@ -55,7 +55,7 @@ pub fn close_popover(app: &AppHandle) {
     let _ = app.emit_to("main", "popover-closing", true);
     let h = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(170));
+        std::thread::sleep(Duration::from_millis(250));
         if is_popover_open() {
             return;
         }

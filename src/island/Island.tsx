@@ -285,7 +285,7 @@ export function Island() {
       if (e.key === "ArrowRight") go(1);
       if (e.key === "ArrowLeft") go(-1);
     };
-    const blur = () => { if (expandedRef.current) timers.current.close = window.setTimeout(collapse, 400); };
+    const blur = () => { if (expandedRef.current) timers.current.close = window.setTimeout(collapse, popoverRef.current ? 60 : 400); };
     window.addEventListener("keydown", key);
     window.addEventListener("blur", blur);
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("blur", blur); };
