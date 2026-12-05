@@ -71,6 +71,27 @@ static STATUS: Mutex<McpStatus> = Mutex::new(McpStatus {
     error: None,
 });
 static GENERATION: AtomicU64 = AtomicU64::new(0);
+static MR_LAST_REMIND: Mutex<Option<HashMap<String, i64>>> = Mutex::new(None);
+const MR_OVERDUE_SECS: i64 = 5 * 60;
+const MR_REMIND_INTERVAL_SECS: i64 = 5 * 60;
+
+fn is_git_mr_task(t: &McpTask) -> bool {
+    let s = t.source.to_lowercase();
+    t.url.contains("/-/merge_requests/")
+        || s.contains("gitlab")
+        || s.contains("github")
+        || s == "git"
+        || s == "mr"
+        || s == "pr"
+}
+
+fn clear_mr_remind(id: &str) {
+    if let Ok(mut guard) = MR_LAST_REMIND.lock() {
+        if let Some(map) = guard.as_mut() {
+            map.remove(id);
+        }
+    }
+}
 
 fn now() -> i64 {
     SystemTime::now()
@@ -231,6 +252,7 @@ pub fn remove_task_by_id(app: &AppHandle, id: &str) -> bool {
     guard.retain(|t| t.id != id);
     let removed = guard.len() != before;
     if removed {
+        clear_mr_remind(id);
         let list = guard.clone();
         drop(guard);
         save_tasks(&list);
@@ -366,12 +388,164 @@ pub fn spawn_poller(app: AppHandle) {
             for id in active_ids {
                 let _ = refresh_task(&app, &id);
             }
+            check_overdue_git_mrs(&app);
         }
     });
 }
 
+/// Directly poll GitLab MR state via REST API so MR merge/close is detected from GitLab itself.
+fn refresh_gitlab_mr_url(app: &AppHandle, task: &McpTask) -> Result<(), String> {
+    let (host, proj, iid) =
+        parse_gitlab_mr_url(&task.url).ok_or_else(|| "不是有效的 GitLab MR 链接".to_string())?;
+    let token = gitlab_token().ok_or_else(|| "未找到 GITLAB_TOKEN".to_string())?;
+    let api_url = format!(
+        "{host}/api/v4/projects/{}/merge_requests/{iid}",
+        url_encode_project(&proj)
+    );
+
+    let v: Value = {
+        #[cfg(not(windows))]
+        {
+            let out = std::process::Command::new("curl")
+                .args([
+                    "-sk",
+                    "--max-time",
+                    "10",
+                    "-H",
+                    &format!("PRIVATE-TOKEN: {token}"),
+                    &api_url,
+                ])
+                .output()
+                .map_err(|e| format!("GitLab MR 查询失败：{e}"))?;
+            if !out.status.success() {
+                return Err("GitLab MR 查询失败".into());
+            }
+            serde_json::from_slice(&out.stdout).map_err(|_| "GitLab 返回的不是 JSON".to_string())?
+        }
+        #[cfg(windows)]
+        {
+            crate::net::agent(Duration::from_secs(10))
+                .get(&api_url)
+                .set("PRIVATE-TOKEN", &token)
+                .call()
+                .map_err(|e| format!("GitLab MR 查询失败：{e}"))?
+                .into_json()
+                .map_err(|_| "GitLab 返回的不是 JSON".to_string())?
+        }
+    };
+
+    let mr_state = v.get("state").and_then(|x| x.as_str()).unwrap_or("").to_lowercase();
+    let has_conflicts = v.get("has_conflicts").and_then(|x| x.as_bool()).unwrap_or(false);
+
+    let mut changed = false;
+    let list = {
+        let mut guard = TASKS.lock().unwrap();
+        if let Some(t) = guard.iter_mut().find(|x| x.id == task.id) {
+            if mr_state == "merged" || mr_state == "closed" {
+                let label = if mr_state == "merged" { "已合并" } else { "已关闭" };
+                if t.state != "done" || !t.detail.contains(label) {
+                    t.state = "done".into();
+                    t.progress = Some(100.0);
+                    t.detail = label.into();
+                    t.updated = now();
+                    changed = true;
+                }
+                clear_mr_remind(&t.id);
+            } else if mr_state == "opened" && has_conflicts && !t.detail.contains("冲突") {
+                t.state = "warning".into();
+                t.detail = "存在合并冲突".into();
+                t.updated = now();
+                changed = true;
+            }
+        }
+        if changed {
+            sort_tasks(&mut guard);
+        }
+        guard.clone()
+    };
+
+    if changed {
+        save_tasks(&list);
+        emit_tasks(app, &list);
+    }
+    Ok(())
+}
+
+/// Check all active Git MR tasks: if unmerged for >= 5 minutes, highlight (state=warning)
+/// and send periodic reminders every 5 minutes until merged/closed/deleted.
+fn check_overdue_git_mrs(app: &AppHandle) {
+    let ts = now();
+    let snapshot = tasks();
+    let active_ids: std::collections::HashSet<String> = snapshot
+        .iter()
+        .filter(|t| is_git_mr_task(t) && matches!(t.state.as_str(), "running" | "pending" | "warning"))
+        .map(|t| t.id.clone())
+        .collect();
+
+    // Prune reminder state for tasks that were merged, closed, or manually deleted
+    if let Ok(mut guard) = MR_LAST_REMIND.lock() {
+        if let Some(map) = guard.as_mut() {
+            map.retain(|k, _| active_ids.contains(k));
+        }
+    }
+
+    let mut to_remind: Vec<(String, String, i64)> = Vec::new();
+    let mut state_changed = false;
+
+    let list = {
+        let mut guard = TASKS.lock().unwrap();
+        for t in guard.iter_mut() {
+            if !is_git_mr_task(t) || !matches!(t.state.as_str(), "running" | "pending" | "warning") {
+                continue;
+            }
+            if t.started <= 0 {
+                continue;
+            }
+            let elapsed = ts - t.started;
+            if elapsed < MR_OVERDUE_SECS {
+                continue;
+            }
+            let wait_mins = elapsed / 60;
+            if t.state != "warning" {
+                t.state = "warning".into();
+                t.updated = ts;
+                state_changed = true;
+            }
+            let should_notify = {
+                let mut rguard = MR_LAST_REMIND.lock().unwrap();
+                let map = rguard.get_or_insert_with(HashMap::new);
+                let last = map.get(&t.id).copied().unwrap_or(0);
+                if last == 0 || ts - last >= MR_REMIND_INTERVAL_SECS {
+                    map.insert(t.id.clone(), ts);
+                    true
+                } else {
+                    false
+                }
+            };
+            if should_notify {
+                to_remind.push((t.title.clone(), t.url.clone(), wait_mins));
+            }
+        }
+        if state_changed {
+            sort_tasks(&mut guard);
+        }
+        guard.clone()
+    };
+
+    if state_changed {
+        save_tasks(&list);
+        emit_tasks(app, &list);
+    }
+
+    for (title, url, wait_mins) in to_remind {
+        let msg = format!("{title}（已超过 {wait_mins} 分钟未合并）");
+        emit_toast(app, "⏰ Git MR 超时未合并", &msg, &url);
+    }
+}
+
 /// Silently mark a task done locally (used by plugins with `preMarkDone: true` to prevent poller races).
 pub fn mark_task_done_silently(app: &AppHandle, id: &str) {
+    clear_mr_remind(id);
     let mut guard = TASKS.lock().unwrap();
     if let Some(t) = guard.iter_mut().find(|x| x.id == id) {
         t.state = "done".into();
@@ -548,6 +722,8 @@ fn refresh_task_inner(app: &AppHandle, id: &str, silent: bool) -> Result<Vec<Mcp
         }
     } else if let Some(res) = crate::plugins::try_refresh_task(&task, silent) {
         res?;
+    } else if task.url.contains("/-/merge_requests/") {
+        refresh_gitlab_mr_url(app, &task)?;
     } else if task.url.contains("/job/") {
         refresh_jenkins_url(app, &task)?;
     }

@@ -353,6 +353,9 @@ html[lang="en"] .p-title em { margin-left: 0.28em; }
 .mr-pill.ok { background: color-mix(in srgb, #30d158 18%, transparent); color: #30d158; }
 .mr-pill.err { background: color-mix(in srgb, #ff453a 18%, transparent); color: #ff453a; }
 .mr-pill.pending { background: color-mix(in srgb, #8e8e93 20%, transparent); color: var(--muted); }
+.mr-pill.overdue { background: color-mix(in srgb, #ff453a 24%, transparent); color: #ff6961; font-weight: 600; animation: mrPulse 1.8s ease-in-out infinite; }
+.mcp-tk.mr-overdue { border: 1px solid color-mix(in srgb, #ff9f0a 55%, transparent); background: color-mix(in srgb, #ff9f0a 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, #ff453a 22%, transparent); }
+@keyframes mrPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
 .tk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .mcp-tk.is-read .tk-title { color: #64d2ff; }
 .mcp-tk.is-read .tk-row { background: color-mix(in srgb, #64d2ff 6%, transparent); }

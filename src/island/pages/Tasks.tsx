@@ -311,8 +311,14 @@ function McpTaskRow({
     );
   };
 
+  const mrOverdue = Boolean(
+    git &&
+      git.mergeState === "open" &&
+      (t.state === "warning" || (t.started > 0 && now - t.started >= 300))
+  );
+
   return (
-    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""} ${isRead ? "is-read" : ""} ${selected ? "selected" : ""}`}>
+    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""} ${isRead ? "is-read" : ""} ${selected ? "selected" : ""} ${mrOverdue ? "mr-overdue" : ""}`}>
       <div className="mcp-row-wrap">
         {selectMode && (
           <button
@@ -360,6 +366,11 @@ function McpTaskRow({
                 <Icon name={!git.hasReviewer ? "userX" : git.approved ? "userCheck" : "user"} size={11} strokeWidth={2.2} />
                 <span>{git.reviewerLabel}</span>
               </span>
+              {mrOverdue && (
+                <span className="mr-pill overdue" title="该 MR 已超过 5 分钟未合并" data-notr>
+                  <span>超时未合并</span>
+                </span>
+              )}
               <span
                 className={`mr-pill ${git.mergeState === "merged" ? "ok" : git.mergeState === "closed" || git.mergeState === "conflict" ? "err" : "pending"}`}
                 title={git.mergeTitle}
