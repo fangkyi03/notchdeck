@@ -64,6 +64,23 @@ type GitMrMeta = {
   targetBranch: string;
 };
 
+function extractStoryId(t: McpTask): number {
+  const hay = `${t.title} ${t.detail} ${t.id}`;
+  const m =
+    hay.match(/#(\d{4,6})\b/) ||
+    hay.match(/personal\/(\d{4,6})\b/) ||
+    hay.match(/[:：]\s*(\d{4,6})\b/) ||
+    hay.match(/story-(\d{4,6})\b/i);
+  return m ? Number(m[1]) : 0;
+}
+
+function isOverdueGitMr(t: McpTask, nowSec: number): boolean {
+  const git = parseGitMrMeta(t);
+  if (!git) return false;
+  if (git.mergeState !== "open" && git.mergeState !== "conflict") return false;
+  return t.state === "warning" || (t.started > 0 && nowSec - t.started >= 300);
+}
+
 function parseGitMrMeta(t: McpTask): GitMrMeta | null {
   const s = (t.source || "").toLowerCase();
   if (!(s.includes("gitlab") || s.includes("github") || s === "git" || s === "mr" || s === "pr")) return null;
@@ -168,6 +185,7 @@ function McpTaskRow({
   now,
   open,
   isRead,
+  linkedMrOverdue,
   selectMode,
   selected,
   onToggleSelect,
@@ -179,6 +197,7 @@ function McpTaskRow({
   now: number;
   open: boolean;
   isRead: boolean;
+  linkedMrOverdue?: boolean;
   selectMode: boolean;
   selected: boolean;
   onToggleSelect: () => void;
@@ -311,14 +330,11 @@ function McpTaskRow({
     );
   };
 
-  const mrOverdue = Boolean(
-    git &&
-      git.mergeState === "open" &&
-      (t.state === "warning" || (t.started > 0 && now - t.started >= 300))
-  );
+  const mrOverdue = isOverdueGitMr(t, now);
+  const highlightOverdue = mrOverdue || Boolean(linkedMrOverdue);
 
   return (
-    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""} ${isRead ? "is-read" : ""} ${selected ? "selected" : ""} ${mrOverdue ? "mr-overdue" : ""}`}>
+    <div className={`tk mcp-tk ${t.state} ${open ? "open" : ""} ${isRead ? "is-read" : ""} ${selected ? "selected" : ""} ${highlightOverdue ? "mr-overdue" : ""}`}>
       <div className="mcp-row-wrap">
         {selectMode && (
           <button
@@ -381,15 +397,22 @@ function McpTaskRow({
               </span>
             </span>
           ) : (
-            <span className={`tk-state ${t.state}`}>
-              {t.state === "running" && <i className="tk-spin" />}
-              {t.steps.length > 0 && t.state === "running"
-                ? `${doneSteps}/${t.steps.length}`
-                : pct != null && t.state === "running"
-                  ? `${Math.round(pct)}%`
-                  : t.state === "warning" && /待确认|等待确认|需确认|扫码/.test(`${t.detail} ${t.steps.map((x) => x.detail).join(" ")}`)
-                    ? "待确认"
-                    : MCP_STATE_TEXT[t.state]}
+            <span className="mr-badges">
+              {linkedMrOverdue && (
+                <span className="mr-pill overdue" title="该需求存在超过 5 分钟未合并的 Git MR" data-notr>
+                  <span>MR超时未合并</span>
+                </span>
+              )}
+              <span className={`tk-state ${t.state}`}>
+                {t.state === "running" && <i className="tk-spin" />}
+                {t.steps.length > 0 && t.state === "running"
+                  ? `${doneSteps}/${t.steps.length}`
+                  : pct != null && t.state === "running"
+                    ? `${Math.round(pct)}%`
+                    : t.state === "warning" && /待确认|等待确认|需确认|扫码/.test(`${t.detail} ${t.steps.map((x) => x.detail).join(" ")}`)
+                      ? "待确认"
+                      : MCP_STATE_TEXT[t.state]}
+              </span>
             </span>
           )}
           <span className="muted small tk-time">{t.state === "running" && t.started ? dur(now - t.started) : ago(t.updated, now)}</span>
@@ -766,8 +789,36 @@ export function McpTasksPage() {
 
   const qNorm = query.trim().toLowerCase();
   const pageSize = Math.max(MCP_PAGE_SIZE, Math.floor(((cfg.panel?.height || 260) - (activeSubTabs.length ? 128 : 96)) / 30));
+  const overdueStoryIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const t of mcpTasks) {
+      if (isOverdueGitMr(t, n)) {
+        const sid = extractStoryId(t);
+        if (sid > 0) ids.add(sid);
+      }
+    }
+    return ids;
+  }, [mcpTasks, n]);
+
   const tabFiltered = useMemo(() => {
-    if (tab === "all") return [...mcpTasks].sort((a, b) => b.updated - a.updated);
+    const isUrgent = (t: McpTask) => {
+      if (isOverdueGitMr(t, n)) return true;
+      const sid = extractStoryId(t);
+      return sid > 0 && overdueStoryIds.has(sid);
+    };
+    const cmpByPriorityAndId = (a: McpTask, b: McpTask) => {
+      const aUrgent = isUrgent(a) ? 0 : 1;
+      const bUrgent = isUrgent(b) ? 0 : 1;
+      if (aUrgent !== bUrgent) return aUrgent - bUrgent;
+      const aSid = extractStoryId(a);
+      const bSid = extractStoryId(b);
+      if (aSid !== bSid) return bSid - aSid;
+      const idCmp = b.id.localeCompare(a.id);
+      if (idCmp !== 0) return idCmp;
+      return b.updated - a.updated;
+    };
+
+    if (tab === "all") return [...mcpTasks].sort(cmpByPriorityAndId);
     const list = mcpTasks.filter((t) => taskCategory(t) === tab);
     if (activeSubTabs.length > 0) {
       const rankOf = (t: McpTask) => {
@@ -776,16 +827,22 @@ export function McpTasksPage() {
         return idx >= 0 ? idx : activeSubTabs.length;
       };
       return [...list].sort((a, b) => {
+        const aUrgent = isUrgent(a) ? 0 : 1;
+        const bUrgent = isUrgent(b) ? 0 : 1;
+        if (aUrgent !== bUrgent) return aUrgent - bUrgent;
         const aDone = a.state === "done" ? 1 : 0;
         const bDone = b.state === "done" ? 1 : 0;
         if (aDone !== bDone) return aDone - bDone;
         const r = rankOf(a) - rankOf(b);
         if (r !== 0) return r;
+        const aSid = extractStoryId(a);
+        const bSid = extractStoryId(b);
+        if (aSid !== bSid) return bSid - aSid;
         return b.updated - a.updated;
       });
     }
-    return list;
-  }, [mcpTasks, tab, activeSubTabs, pluginTabs]);
+    return [...list].sort(cmpByPriorityAndId);
+  }, [mcpTasks, tab, activeSubTabs, pluginTabs, overdueStoryIds, n]);
   const subFiltered = activeSubTabs.length > 0 && subTab !== "all"
     ? tabFiltered.filter((t) => resolveSubTabId(t, activeSubTabs) === subTab)
     : tabFiltered;
@@ -1104,6 +1161,7 @@ export function McpTasksPage() {
             now={n}
             open={open === t.id}
             isRead={readMap[t.id] === t.state}
+            linkedMrOverdue={!parseGitMrMeta(t) && extractStoryId(t) > 0 && overdueStoryIds.has(extractStoryId(t))}
             selectMode={selectMode}
             selected={selectedIds.includes(t.id)}
             onToggleSelect={() => toggleSelect(t.id)}
