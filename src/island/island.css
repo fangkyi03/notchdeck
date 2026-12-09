@@ -69,6 +69,9 @@ input:focus { border-color: var(--accent); }
 .pill-btn.p-upd-btn.err:hover { background: #ff9f0a; color: #000; border-color: #ff9f0a; }
 .icon-btn { width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
 .icon-btn:hover, .icon-btn.on { color: var(--fg); background: var(--track); }
+.icon-btn.dnd-on { color: #bf5af2; background: color-mix(in srgb, #bf5af2 18%, transparent); }
+.icon-btn.dnd-on:hover { color: #d68cff; background: color-mix(in srgb, #bf5af2 28%, transparent); }
+.c-dnd { color: #bf5af2; opacity: .9; }
 .p-main { flex: 1; display: flex; align-items: stretch; gap: 6px; min-height: 0; }
 .p-page { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 6px 2px; animation: fadein .22s; }
 .nav { align-self: center; width: 22px; height: 22px; border-radius: 50%; background: var(--track); display: flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
@@ -139,6 +142,17 @@ input:focus { border-color: var(--accent); }
 .p-ava { width: 16px; height: 16px; border-radius: 4px; background: var(--track); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
 .p-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-val { font-variant-numeric: tabular-nums; color: var(--muted); }
+.net-diag { display: flex; flex-direction: column; gap: 6px; height: 100%; overflow: hidden; }
+.net-diag-head { display: flex; align-items: center; gap: 8px; }
+.net-diag-sum { font-weight: 600; font-size: 12px; }
+.net-diag-sum.ok { color: #30d158; } .net-diag-sum.err { color: #ff9f0a; }
+.net-diag-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.net-diag-list::-webkit-scrollbar { width: 0; }
+.net-row { display: grid; grid-template-columns: 8px 110px 1fr auto; gap: 8px; align-items: center; background: var(--card); border-radius: 8px; padding: 4px 8px; font-size: 11px; }
+.net-dot { width: 7px; height: 7px; border-radius: 50%; }
+.net-dot.ok { background: #30d158; } .net-dot.warn { background: #ff9f0a; } .net-dot.error { background: #ff453a; }
+.net-detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net-ms { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 10px; }
 
 /* ---------- todo ---------- */
 .todo { display: flex; gap: 16px; height: 100%; padding: 0 6px; }

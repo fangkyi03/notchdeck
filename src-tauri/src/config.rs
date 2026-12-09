@@ -13,6 +13,8 @@ pub fn defaults() -> Value {
         "lockPosition": false,
         "monitor": "",
         "proxy": "",
+        "dnd": false,
+        "dndUntil": 0,
         "autostart": false,
         "clickThrough": false,
         "idleHide": 0,
@@ -21,7 +23,8 @@ pub fn defaults() -> Value {
             "clipboard": "CommandOrControl+Shift+V",
             "translate": "CommandOrControl+Shift+T",
             "todo": "",
-            "mcpSearch": "CommandOrControl+Shift+K"
+            "mcpSearch": "CommandOrControl+Shift+K",
+            "dnd": ""
         },
         "expandMode": "hover",
         "hoverDelay": 120,
@@ -122,4 +125,34 @@ pub fn load() -> Value {
 pub fn save(cfg: &Value) -> Result<(), String> {
     let s = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
     std::fs::write(path(), s).map_err(|e| e.to_string())
+}
+
+/// Returns true if Do Not Disturb mode is currently active (respecting optional `dndUntil` expiry).
+pub fn is_dnd(cfg: &Value) -> bool {
+    if cfg.get("dnd").and_then(|v| v.as_bool()) != Some(true) {
+        return false;
+    }
+    let until = cfg.get("dndUntil").and_then(|v| v.as_i64()).unwrap_or(0);
+    if until > 0 {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        if now >= until {
+            return false;
+        }
+    }
+    true
+}
+
+/// Update Do Not Disturb state, persist config, emit config-changed, and refresh tray menu.
+pub fn set_dnd(app: &tauri::AppHandle, enabled: bool, until: i64) {
+    use tauri::{Emitter, Manager};
+    let mut cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
+    cfg["dnd"] = Value::Bool(enabled);
+    cfg["dndUntil"] = Value::Number(serde_json::Number::from(if enabled { until.max(0) } else { 0 }));
+    let _ = save(&cfg);
+    *app.state::<crate::AppState>().config.lock().unwrap() = cfg.clone();
+    let _ = app.emit("config-changed", cfg);
+    crate::tray::refresh(app);
 }

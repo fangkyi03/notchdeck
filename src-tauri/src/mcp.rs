@@ -111,7 +111,11 @@ fn clip(s: &str, n: usize) -> String {
 
 /// Emit an in-island Dynamic Island toast card + sound + OS notification.
 fn emit_toast(app: &AppHandle, title: &str, message: &str, url: &str) {
-    let menubar_only = crate::tray::display_mode(&app.state::<crate::AppState>().config.lock().unwrap()) == "menubar";
+    let cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
+    if crate::config::is_dnd(&cfg) {
+        return;
+    }
+    let menubar_only = crate::tray::display_mode(&cfg) == "menubar";
     if !menubar_only {
         if let Some(w) = app.get_webview_window("main") {
             let _ = w.show();

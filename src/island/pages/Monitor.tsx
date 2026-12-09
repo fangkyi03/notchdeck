@@ -2,21 +2,74 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { fmtBytes, fmtGB } from "../../lib/format";
 import { Icon } from "../../lib/icons";
-import type { Proc } from "../../lib/types";
+import type { NetDiagnostics, Proc } from "../../lib/types";
 import { useData } from "../data";
 import { Bar, CoreBars, Dial, Spark } from "../widgets";
 
 export function MonitorPage() {
-  const { cfg, sys, hist } = useData();
+  const { cfg, setCfg, sys, hist } = useData();
   const [byMem, setByMem] = useState(false);
   const [procs, setProcs] = useState<Proc[]>([]);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [diag, setDiag] = useState<NetDiagnostics | null>(null);
+  const [diagErr, setDiagErr] = useState("");
+
   useEffect(() => {
+    if (diagOpen) return;
     let alive = true;
     const tick = () => api.procs(byMem).then((p) => alive && setProcs(p)).catch(() => {});
     tick();
     const id = setInterval(tick, 2000);
     return () => { alive = false; clearInterval(id); };
-  }, [byMem]);
+  }, [byMem, diagOpen]);
+
+  const runNetCheck = async () => {
+    setDiagOpen(true);
+    setDiagBusy(true);
+    setDiagErr("");
+    try {
+      const res = await api.checkNetwork();
+      setDiag(res);
+    } catch (e) {
+      setDiagErr(String(e));
+    } finally {
+      setDiagBusy(false);
+    }
+  };
+
+  if (diagOpen) {
+    return (
+      <div className="net-diag">
+        <div className="net-diag-head">
+          <Icon name="wifi" size={14} className="ic" />
+          <span className={`net-diag-sum ${diag?.ok ? "ok" : diag ? "err" : ""}`}>
+            {diagBusy ? "正在检测网络连通性…" : diagErr ? diagErr : diag ? diag.summary : "网络检测"}
+          </span>
+          <span className="grow" />
+          {diag?.suggestedProxy && (
+            <button className="pill-btn" onClick={() => { setCfg({ ...cfg, proxy: diag.suggestedProxy! }); setTimeout(runNetCheck, 200); }}>
+              切换为直连
+            </button>
+          )}
+          <button className="pill-btn" disabled={diagBusy} onClick={runNetCheck}>{diagBusy ? "检测中…" : "重新检测"}</button>
+          <button className="pill-btn" onClick={() => setDiagOpen(false)}>返回</button>
+        </div>
+        {diag && (
+          <div className="net-diag-list scroll">
+            {diag.checks.map((ck) => (
+              <div className="net-row" key={ck.id} title={`${ck.target} — ${ck.detail}`}>
+                <i className={`net-dot ${ck.status}`} />
+                <span>{ck.name}</span>
+                <span className="net-detail" data-notr>{ck.detail}</span>
+                <span className="net-ms">{ck.latencyMs != null ? `${ck.latencyMs}ms` : ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const c = (id: string) => cfg.metrics.find((m) => m.id === id)?.color ?? "var(--accent)";
   if (!sys) return null;
@@ -50,6 +103,7 @@ export function MonitorPage() {
         <Spark values={hist.rx} color={c("net")} className="grow" />
         <Icon name="up" size={15} className="ic" /><span className="mid" style={{ color: c("net") }}>{fmtBytes(sys.net_tx)}/s</span>
         <Spark values={hist.tx} color={c("net")} className="grow" />
+        <button className="pill-btn" title="检测网络与代理连通性" onClick={runNetCheck}>网络检测</button>
       </div>
     ),
     disk: (

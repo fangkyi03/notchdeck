@@ -261,18 +261,30 @@ mod sys {
 
 fn online() -> bool {
     use std::net::{SocketAddr, TcpStream};
-    ["223.5.5.5:53", "1.1.1.1:53", "8.8.8.8:53"]
-        .iter()
-        .filter_map(|a| a.parse::<SocketAddr>().ok())
-        .any(|a| TcpStream::connect_timeout(&a, Duration::from_millis(1500)).is_ok())
+    // Direct public TCP probes (both 443 and 53 so corporate firewalls blocking TCP:53 don't false-alarm).
+    let direct_ok = [
+        "223.5.5.5:443",
+        "223.5.5.5:53",
+        "114.114.114.114:53",
+        "1.1.1.1:443",
+        "8.8.8.8:53",
+    ]
+    .iter()
+    .filter_map(|a| a.parse::<SocketAddr>().ok())
+    .any(|a| TcpStream::connect_timeout(&a, Duration::from_millis(1500)).is_ok());
+    if direct_ok {
+        return true;
+    }
+    // If a local/corporate proxy is configured and reachable, consider network online.
+    crate::net::proxy_tcp_reachable(Duration::from_millis(1200)).unwrap_or(false)
 }
 
 fn status(app: &AppHandle, kind: &str, icon: &str, text: String, value: Option<u8>) {
-    let enabled = app
-        .state::<crate::AppState>()
-        .config
-        .lock()
-        .unwrap()
+    let cfg = app.state::<crate::AppState>().config.lock().unwrap().clone();
+    if crate::config::is_dnd(&cfg) {
+        return;
+    }
+    let enabled = cfg
         .pointer(&format!("/statusAlerts/{kind}"))
         .and_then(|v| v.as_bool())
         .unwrap_or(true);
@@ -334,6 +346,7 @@ pub fn spawn(app: AppHandle) {
     let a = app;
     std::thread::spawn(move || {
         let mut was_online = online();
+        let mut fail_streak = 0u8;
         let mut last_power: Option<(bool, u8)> = None;
         let mut tick = 0u32;
         loop {
@@ -341,9 +354,19 @@ pub fn spawn(app: AppHandle) {
             tick += 1;
             if tick.is_multiple_of(2) {
                 let on = online();
-                if on != was_online {
-                    status(&a, "network", if on { "📶" } else { "⚠️" }, if on { "网络已恢复".into() } else { "网络已断开".into() }, None);
-                    was_online = on;
+                if on {
+                    fail_streak = 0;
+                    if !was_online {
+                        status(&a, "network", "📶", "网络已恢复".into(), None);
+                        was_online = true;
+                    }
+                } else {
+                    fail_streak = fail_streak.saturating_add(1);
+                    // Require 2 consecutive failures (~20s) to avoid transient false alarms.
+                    if was_online && fail_streak >= 2 {
+                        status(&a, "network", "⚠️", "网络已断开".into(), None);
+                        was_online = false;
+                    }
                 }
             }
             let bat = a.state::<crate::AppState>().sys.lock().unwrap().battery().map(|b| (b.charging, b.percent.round() as u8));

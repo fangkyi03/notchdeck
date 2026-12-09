@@ -52,6 +52,17 @@ fn save_config(app: AppHandle, state: State<AppState>, config: Value) -> Result<
 }
 
 #[tauri::command]
+fn set_dnd(app: AppHandle, enabled: bool, until: Option<i64>) {
+    config::set_dnd(&app, enabled, until.unwrap_or(0));
+}
+
+#[tauri::command]
+async fn check_network(state: State<'_, AppState>, custom_url: Option<String>) -> Result<net::NetDiagnostics, String> {
+    let cfg = state.config.lock().unwrap().clone();
+    blocking(move || net::diagnose(&cfg, custom_url.as_deref())).await
+}
+
+#[tauri::command]
 fn store_get(key: String) -> Value {
     extras::store_get(&key)
 }
@@ -535,7 +546,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(AppState { config: Mutex::new(config::load()), sys: Mutex::new(sysmon::SysMon::new()) })
         .invoke_handler(tauri::generate_handler![
-            get_config, save_config, store_get, store_set, get_sys, get_procs, get_usage, get_media, media_control, get_lyrics,
+            get_config, save_config, set_dnd, check_network, store_get, store_set, get_sys, get_procs, get_usage, get_media, media_control, get_lyrics,
             get_weather, clip_list, clip_copy, clip_restore, clip_update, clip_clear, place_island, drag_island, list_monitors, show_island, open_settings,
             secret_set, secret_has, get_messages, open_message_app, set_click_through,
             shelf_info, shelf_action, drag_icon, translate_text, calendar_events, calendar_import, get_devices, get_agents, get_builds, refresh_builds, open_url, jenkins_params, jenkins_build, set_arrow_keys,

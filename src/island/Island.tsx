@@ -213,7 +213,7 @@ export function Island() {
         expand();
       } else if (p.type === "drop") {
         setDropping(false);
-        if (p.paths.length) { d.addToShelf(p.paths); d.pushAlert(`已暂存 ${p.paths.length} 个文件`); }
+        if (p.paths.length) { d.addToShelf(p.paths); d.pushAlert(`已暂存 ${p.paths.length} 个文件`, true); }
       } else if (p.type === "leave") {
         setDropping(false);
       }
@@ -237,11 +237,12 @@ export function Island() {
         open("mcp");
         window.setTimeout(() => window.dispatchEvent(new CustomEvent("notchdeck-mcp-search")), 60);
       }
+      else if (payload === "dnd") d.toggleDnd();
       else if (payload === "prev-page") goRef.current(-1);
       else if (payload === "next-page") goRef.current(1);
     });
     return () => { un.then((f) => f()); };
-  }, [expand, collapse, d.seedTranslate]);
+  }, [expand, collapse, d.seedTranslate, d.toggleDnd]);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -532,6 +533,13 @@ export function Island() {
               {(curPage === "ai" || curPage === "details" || curPage === "weather" || curPage === "calendar") && (
                 <button className="icon-btn" title="刷新" onClick={() => (curPage === "calendar" ? d.refreshCalendar() : curPage !== "weather" ? d.refreshUsage() : d.refreshWeather())}><Icon name="refresh" size={15} /></button>
               )}
+              <button
+                className={`icon-btn ${d.dndActive ? "dnd-on" : ""}`}
+                title={d.dndActive ? "勿扰模式已开启（点击恢复提醒）" : "开启勿扰模式（暂停所有提醒）"}
+                onClick={(e) => { e.stopPropagation(); d.toggleDnd(); }}
+              >
+                <Icon name={d.dndActive ? "bellOff" : "bell"} size={15} />
+              </button>
               <button className="icon-btn" title="设置" onClick={() => { holdHover.current = true; collapse(); api.openSettings(); }}><Icon name="settings" size={15} /></button>
             </div>
           </div>

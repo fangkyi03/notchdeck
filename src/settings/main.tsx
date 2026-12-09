@@ -8,7 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { HAS_MESSAGES, COMPACT_LABELS, METRIC_LABELS, PAGE_META, type CalEvent, type CalSource, type CompactItem, type Config, type LoadedPlugin, type McpStatus, type MonitorInfo, type Provider, type ThemeColors } from "../lib/types";
+import { HAS_MESSAGES, COMPACT_LABELS, METRIC_LABELS, PAGE_META, type CalEvent, type CalSource, type CompactItem, type Config, type LoadedPlugin, type McpStatus, type MonitorInfo, type NetDiagnostics, type Provider, type ThemeColors } from "../lib/types";
 import { setLang } from "../lib/i18n";
 import "./settings.css";
 
@@ -116,17 +116,21 @@ function App({ initial }: { initial: Config }) {
         <Row label="开机自动启动"><Toggle on={cfg.autostart} set={(v) => set({ autostart: v })} /></Row>
         <Row label="闲置后贴边隐藏" hint="收起后一段时间没有操作，缩成一条细线；鼠标移上去恢复"><Seg value={String(cfg.idleHide)} options={[["0", "关闭"], ["10", "10 秒"], ["30", "30 秒"], ["60", "1 分钟"], ["300", "5 分钟"]]} set={(v) => set({ idleHide: +v })} /></Row>
         <Row label="游戏模式（鼠标穿透）" hint="收起时鼠标点击会穿过小岛、悬停不展开，只能用快捷键打开"><Toggle on={cfg.clickThrough} set={(v) => set({ clickThrough: v })} /></Row>
+        <h2 style={{ marginTop: 24 }}>提醒与勿扰</h2>
+        <DndControl cfg={cfg} set={set} />
         <h2 style={{ marginTop: 24 }}>系统状态提示</h2>
         <p className="hint">状态变化时在收起的小岛上短暂显示。</p>
         {([["volume", "音量调节"], ["caps", "大写锁定"], ["input", "输入法切换"], ["network", "网络断开 / 恢复"], ["power", "充电插拔与低电量"], ["devices", "无线设备电量低"]] as const).map(([k, l]) => (
           <Row key={k} label={l}><Toggle on={cfg.statusAlerts[k]} set={(v) => set({ statusAlerts: { ...cfg.statusAlerts, [k]: v } })} /></Row>
         ))}
+        <h2 style={{ marginTop: 24 }}>网络与代理</h2>
         <Row label="网络代理" hint="留空 = 自动（环境变量或系统代理）；填 direct 表示不用代理；例如 http://127.0.0.1:7890"><ProxyInput value={cfg.proxy} set={(v) => set({ proxy: v })} /></Row>
+        <NetworkDiagnosticsPanel cfg={cfg} set={set} />
         <h2 style={{ marginTop: 24 }}>快捷键</h2>
         <p className="hint">点击输入框后直接按下组合键；按 Backspace 清除。</p>
         {problems.length > 0 && <div className="problems">{problems.map((p) => <div key={p}>{p}</div>)}</div>}
-        {([["toggle", "展开 / 收起小岛"], ["mcpSearch", "直达搜索 MCP 任务"], ["clipboard", "打开剪贴板"], ["translate", "翻译剪贴板内容"], ["todo", "打开待办"]] as const).map(([k, label]) => (
-          <Row key={k} label={label}><ShortcutInput value={cfg.shortcuts[k]} set={(v) => set({ shortcuts: { ...cfg.shortcuts, [k]: v } })} /></Row>
+        {([["toggle", "展开 / 收起小岛"], ["dnd", "切换勿扰模式"], ["mcpSearch", "直达搜索 MCP 任务"], ["clipboard", "打开剪贴板"], ["translate", "翻译剪贴板内容"], ["todo", "打开待办"]] as const).map(([k, label]) => (
+          <Row key={k} label={label}><ShortcutInput value={cfg.shortcuts[k] ?? ""} set={(v) => set({ shortcuts: { ...cfg.shortcuts, [k]: v } })} /></Row>
         ))}
       </>;
       case "look": return <>
@@ -704,7 +708,143 @@ function ShortcutInput({ value, set }: { value: string; set: (v: string) => void
 
 function ProxyInput({ value, set }: { value: string; set: (v: string) => void }) {
   const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
   return <><input value={v} placeholder="自动" onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && set(v.trim())} onKeyDown={(e) => e.key === "Enter" && set(v.trim())} style={{ width: 220 }} /></>;
+}
+
+function DndControl({ cfg, set }: { cfg: Config; set: (p: Partial<Config>) => void }) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const until = cfg.dndUntil ?? 0;
+  const active = Boolean(cfg.dnd) && (until === 0 || until > nowSec);
+  const untilLabel = active && until > nowSec
+    ? `定时勿扰至 ${new Date(until * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    : active
+      ? "已开启：静默全部弹窗、提示音、系统通知与 MR / 任务 / 饮水 / 状态提醒"
+      : "开启后暂停所有弹窗、提示音、系统通知、Git MR 催合并、任务、饮水及状态提醒";
+
+  const setTimed = (mins: number) => {
+    const target = mins > 0 ? Math.floor(Date.now() / 1000) + mins * 60 : 0;
+    set({ dnd: true, dndUntil: target });
+  };
+  const setUntilTomorrow = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+    set({ dnd: true, dndUntil: Math.floor(d.getTime() / 1000) });
+  };
+
+  return <>
+    <Row label="勿扰模式（关闭全部提醒）" hint={untilLabel}>
+      <Toggle on={active} set={(v) => set({ dnd: v, dndUntil: 0 })} />
+    </Row>
+    <Row label="快速定时勿扰" hint="到期后自动恢复提醒；也可在灵动岛顶栏铃铛或托盘右键菜单一键开关">
+      <div className="add">
+        <button className={`btn ${active && until === 0 ? "primary" : ""}`} onClick={() => setTimed(0)}>持续勿扰</button>
+        <button className="btn" onClick={() => setTimed(30)}>30 分钟</button>
+        <button className="btn" onClick={() => setTimed(60)}>1 小时</button>
+        <button className="btn" onClick={() => setTimed(120)}>2 小时</button>
+        <button className="btn" onClick={setUntilTomorrow}>至明天 9:00</button>
+      </div>
+    </Row>
+  </>;
+}
+
+const PROXY_MODE_LABEL: Record<NetDiagnostics["proxyMode"], string> = {
+  direct: "直连（已禁用代理）",
+  override: "手动指定代理",
+  env: "环境变量代理",
+  system: "系统代理",
+  none: "无代理（直连）",
+};
+
+function NetworkDiagnosticsPanel({ cfg, set }: { cfg: Config; set: (p: Partial<Config>) => void }) {
+  const [customUrl, setCustomUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [diag, setDiag] = useState<NetDiagnostics | null>(null);
+  const [err, setErr] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const run = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await api.checkNetwork(customUrl);
+      setDiag(res);
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyReport = () => {
+    if (!diag) return;
+    const lines = [
+      `NotchDeck 网络诊断报告 (${new Date(diag.checkedAt * 1000).toLocaleString()})`,
+      `结论：${diag.summary}`,
+      `代理模式：${PROXY_MODE_LABEL[diag.proxyMode]}${diag.proxyUrl ? ` (${diag.proxyUrl})` : ""}`,
+      ...diag.checks.map((c) => `- [${c.status.toUpperCase()}] ${c.name} (${c.target})${c.latencyMs != null ? ` ${c.latencyMs}ms` : ""}: ${c.detail}`),
+      ...(diag.advice.length ? ["建议：", ...diag.advice.map((a) => `  * ${a}`)] : []),
+    ];
+    api.clipCopy(lines.join("\n")).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); });
+  };
+
+  return (
+    <div className="net-box">
+      <div className="net-bar">
+        <input
+          style={{ flex: 1 }}
+          value={customUrl}
+          placeholder="可选：输入要额外检测的地址，如 https://jenkins.example.com"
+          onChange={(e) => setCustomUrl(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && !busy && run()}
+        />
+        <button className="btn primary" disabled={busy} onClick={run}>{busy ? "检测中…" : "开始网络检测"}</button>
+      </div>
+      {err && <div className="problems" style={{ marginTop: 8 }}>{err}</div>}
+      {diag && (
+        <div className="net-result">
+          <div className="net-summary">
+            <span className={`net-badge ${diag.ok ? "ok" : "err"}`}>{diag.ok ? "正常" : "异常"}</span>
+            <b>{diag.summary}</b>
+            <span className="grow" />
+            <span className="kind" data-notr>
+              {PROXY_MODE_LABEL[diag.proxyMode]}{diag.proxyUrl ? ` · ${diag.proxyUrl}` : ""}
+            </span>
+          </div>
+          <div className="net-list">
+            {diag.checks.map((ck) => (
+              <div className="net-item" key={ck.id}>
+                <i className={`net-dot ${ck.status}`} />
+                <span className="net-name">{ck.name}</span>
+                <span className="net-target" data-notr title={ck.target}>{ck.target}</span>
+                <span className="net-det" data-notr title={ck.detail}>{ck.detail}</span>
+                <span className="net-ms">{ck.latencyMs != null ? `${ck.latencyMs} ms` : "-"}</span>
+              </div>
+            ))}
+          </div>
+          {diag.advice.length > 0 && (
+            <div className="net-advice">
+              {diag.advice.map((a, i) => <div key={i}>• {a}</div>)}
+            </div>
+          )}
+          <div className="add" style={{ marginTop: 8 }}>
+            {diag.suggestedProxy && cfg.proxy !== diag.suggestedProxy && (
+              <button className="btn primary" onClick={() => { set({ proxy: diag.suggestedProxy! }); setTimeout(run, 200); }}>
+                一键切换为直连
+              </button>
+            )}
+            {cfg.proxy !== "" && (
+              <button className="btn" onClick={() => { set({ proxy: "" }); setTimeout(run, 200); }}>
+                恢复自动代理
+              </button>
+            )}
+            <button className="btn" onClick={copyReport}>{copied ? "已复制诊断报告" : "复制诊断报告"}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function MonitorSelect({ value, set }: { value: string; set: (v: string) => void }) {

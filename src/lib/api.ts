@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ClipItem, Column, Config, Dock, LoadedPlugin, McpStatus, McpTask, Messages, LyricLine, Media, MonitorInfo, Proc, Sys, Weather } from "./types";
+import type { ClipItem, Column, Config, Dock, LoadedPlugin, McpStatus, McpTask, Messages, LyricLine, Media, MonitorInfo, NetDiagnostics, Proc, Sys, Weather } from "./types";
 
 export const api = {
   getConfig: () => invoke<Config>("get_config"),
   saveConfig: (config: Config) => invoke<void>("save_config", { config }),
+  setDnd: (enabled: boolean, until = 0) => invoke<void>("set_dnd", { enabled, until }),
+  checkNetwork: (customUrl?: string) => invoke<NetDiagnostics>("check_network", { customUrl: customUrl?.trim() ? customUrl.trim() : null }),
   storeGet: <T,>(key: string) => invoke<T | null>("store_get", { key }),
   storeSet: (key: string, value: unknown) => invoke<void>("store_set", { key, value }),
   sys: () => invoke<Sys>("get_sys"),

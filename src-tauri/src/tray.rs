@@ -373,6 +373,27 @@ fn build_menu(app: &AppHandle, cfg: &Value, tasks: &[crate::mcp::McpTask]) -> ta
     }
 
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    let dnd_on = crate::config::is_dnd(cfg);
+    let m_dnd = MenuItem::with_id(
+        app,
+        "toggle-dnd",
+        format!(
+            "{}{}",
+            if dnd_on { "✓ " } else { "    " },
+            if en {
+                if dnd_on { "Do Not Disturb (Muted)" } else { "Do Not Disturb" }
+            } else if dnd_on {
+                "勿扰模式（已静音）"
+            } else {
+                "勿扰模式（关闭提醒）"
+            }
+        ),
+        true,
+        None::<&str>,
+    )?;
+    menu.append(&m_dnd)?;
+
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
     let mark = |m: &str| if mode == m { "✓ " } else { "    " };
     let m_bar = MenuItem::with_id(
         app,
@@ -559,6 +580,9 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                         let _ = crate::mcp::refresh_task(&h, &t.id);
                     }
                 });
+            } else if id == "toggle-dnd" {
+                let cur = crate::config::is_dnd(&app.state::<crate::AppState>().config.lock().unwrap());
+                crate::config::set_dnd(app, !cur, 0);
             } else if let Some(mode) = id.strip_prefix("mode:") {
                 switch_mode(app, mode);
             } else if let Some(task_id) = id.strip_prefix("task:") {

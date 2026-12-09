@@ -56,7 +56,9 @@ type Data = {
   now: Date;
   /** Short message shown in the collapsed island (quota alert, timer done…). */
   alert: string | null;
-  pushAlert: (msg: string) => void;
+  pushAlert: (msg: string, force?: boolean) => void;
+  dndActive: boolean;
+  toggleDnd: (enabled?: boolean, until?: number) => void;
   mcpToast: McpToast | null;
   dismissMcpToast: () => void;
   holdMcpToast: (hold: boolean) => void;
@@ -137,13 +139,43 @@ export function DataProvider({ initial, children }: { initial: Config; children:
     }
   }, []);
 
+  const dndActive = Boolean(cfg.dnd) && (!cfg.dndUntil || cfg.dndUntil > Math.floor(now.getTime() / 1000));
+  const dndRef = useRef(dndActive);
+  dndRef.current = dndActive;
+
+  // Auto-disable timed DND once its expiry passes.
+  useEffect(() => {
+    if (cfg.dnd && cfg.dndUntil && cfg.dndUntil > 0 && Math.floor(now.getTime() / 1000) >= cfg.dndUntil) {
+      api.setDnd(false, 0).catch(() => {});
+    }
+  }, [cfg.dnd, cfg.dndUntil, now]);
+
+  // Immediately clear any visible alert/toast/HUD when entering DND mode.
+  useEffect(() => {
+    if (dndActive) {
+      clearTimeout(alertTimer.current);
+      clearTimeout(toastTimer.current);
+      clearTimeout(hudTimer.current);
+      setAlert(null);
+      setMcpToast(null);
+      setHud(null);
+    }
+  }, [dndActive]);
+
+  const toggleDnd = useCallback((enabled?: boolean, until = 0) => {
+    const next = enabled ?? !dndRef.current;
+    api.setDnd(next, next ? until : 0).catch(() => {});
+  }, []);
+
   const pushMcpToast = useCallback((t: McpToast) => {
+    if (dndRef.current) return;
     setMcpToast(t);
     clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setMcpToast(null), 10_000);
   }, []);
 
-  const pushAlert = useCallback((msg: string) => {
+  const pushAlert = useCallback((msg: string, force = false) => {
+    if (dndRef.current && !force) return;
     setAlert(msg);
     clearTimeout(alertTimer.current);
     alertTimer.current = window.setTimeout(() => setAlert(null), 5000);
@@ -454,6 +486,7 @@ export function DataProvider({ initial, children }: { initial: Config; children:
     invoke<Device[]>("get_devices").then(setDevices);
     const a = listen<Device[]>("devices-changed", (e) => setDevices(e.payload));
     const b = listen<StatusEvent>("status", (e) => {
+      if (dndRef.current) return;
       setHud(e.payload);
       clearTimeout(hudTimer.current);
       hudTimer.current = window.setTimeout(() => setHud(null), e.payload.kind === "volume" ? 1600 : 2500);
@@ -526,7 +559,7 @@ export function DataProvider({ initial, children }: { initial: Config; children:
 
   const value: Data = {
     cfg, setCfg, sys, hist, cols, refreshUsage: () => refreshUsage(true), media, position, lyrics, lyricIndex,
-    weather, weatherError, refreshWeather: () => refreshWeather(true), clips, messages, reloadClips, shelf, setShelf, addToShelf, translateSeed, seedTranslate, events, calErrors, refreshCalendar: () => refreshCalendar(true), localEvents, setLocalEvents, water: waterToday, drink, undoDrink, notes, setNote, devices, agents, mcpTasks, plugins, builds, setBuilds, hud, todos, setTodos, focus, setFocus, now, alert, pushAlert, mcpToast, dismissMcpToast, holdMcpToast, updateState, checkUpdate, installUpdate, relaunchApp,
+    weather, weatherError, refreshWeather: () => refreshWeather(true), clips, messages, reloadClips, shelf, setShelf, addToShelf, translateSeed, seedTranslate, events, calErrors, refreshCalendar: () => refreshCalendar(true), localEvents, setLocalEvents, water: waterToday, drink, undoDrink, notes, setNote, devices, agents, mcpTasks, plugins, builds, setBuilds, hud, todos, setTodos, focus, setFocus, now, alert, pushAlert, dndActive, toggleDnd, mcpToast, dismissMcpToast, holdMcpToast, updateState, checkUpdate, installUpdate, relaunchApp,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -36,12 +36,16 @@ export type Config = {
   position: { x: number; y: number; dock?: Dock };
   lockPosition: boolean;
   proxy: string;
+  /** Do Not Disturb mode: silence all alerts, toasts, sounds, and status HUDs. */
+  dnd?: boolean;
+  /** Optional unix timestamp (seconds) when DND automatically turns off (0 = manual). */
+  dndUntil?: number;
   autostart: boolean;
   /** Game mode: clicks pass through the collapsed island; open it with the shortcut. */
   clickThrough: boolean;
   /** Seconds of inactivity before the collapsed island tucks into a thin line (0 = off). */
   idleHide: number;
-  shortcuts: Record<"toggle" | "clipboard" | "translate" | "todo" | "mcpSearch", string>;
+  shortcuts: Record<"toggle" | "clipboard" | "translate" | "todo" | "mcpSearch" | "dnd", string>;
   translate: { provider: string; baseUrl: string; model: string; target: string };
   calendars: CalSource[];
   water: { enabled: boolean; goal: number; cup: number; interval: number; start: string; end: string };
@@ -290,4 +294,27 @@ export type LoadedPlugin = {
 };
 export type Build = { job: string; number: number; name: string; state: "building" | "success" | "failure" | "unstable" | "aborted" | "notbuilt" | "error"; started: number; duration: number; estimated: number; url: string; error: string; updated: number; mine: boolean };
 export type JobParam = { name: string; kind: "string" | "text" | "boolean" | "choice" | "password" | "other"; default: string; choices: string[]; description: string };
+
+export type NetCheck = {
+  id: string;
+  name: string;
+  target: string;
+  ok: boolean;
+  status: "ok" | "warn" | "error";
+  latencyMs: number | null;
+  detail: string;
+};
+
+export type NetDiagnostics = {
+  ok: boolean;
+  checkedAt: number;
+  proxyMode: "direct" | "override" | "env" | "system" | "none";
+  proxyUrl: string;
+  proxyOk: boolean | null;
+  proxyError: string;
+  summary: string;
+  advice: string[];
+  suggestedProxy: string | null;
+  checks: NetCheck[];
+};
 

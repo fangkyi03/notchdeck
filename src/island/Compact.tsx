@@ -2,6 +2,7 @@ import { tasksSummary } from "./pages/Tasks";
 import { forwardRef, type ReactNode } from "react";
 import { fmtBytes, fmtClock, weatherInfo } from "../lib/format";
 import { todayKey } from "../lib/format";
+import { Icon } from "../lib/icons";
 import { HAS_MESSAGES, type Column, type CompactItem, type Config } from "../lib/types";
 import { useData } from "./data";
 import { CoreBars, Cover, Dial, Eq, Rings } from "./widgets";
@@ -182,6 +183,7 @@ export const Compact = forwardRef<HTMLDivElement, { vertical?: boolean }>(functi
   return (
     <div className={`compact ${vertical ? "vertical" : ""}`} ref={ref}>
       {parts.length ? parts.map(([id, n]) => <span key={id} className={`ci ci-${id}`}>{n}</span>) : <span className="c-clock">{fmtClock(now, cfg.clock24)}</span>}
+      {d.dndActive && <span className="ci c-dnd" title="勿扰模式已开启"><Icon name="bellOff" size={13} /></span>}
     </div>
   );
 });

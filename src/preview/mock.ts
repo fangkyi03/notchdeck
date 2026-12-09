@@ -12,7 +12,7 @@ const cfg = {
   jenkins: { enabled: true, url: "https://ci.example.com", user: "me", jobs: ["backend-deploy", "frontend/build-main", "e2e-nightly"], interval: 30 }, mcp: { enabled: true, port: 17865 }, taskAlerts: true,
   skin: params.get("skin") ?? "classic",
   customTheme: { bg: "#14121a", fg: "#f5f5f7", muted: "#8e8e93", accent: "#bf5af2", card: "#22202a", border: "#2f2c38" },
-  shape: params.get("shape") ?? "notch", scale: 1, opacity: 1, position: { x: 0, y: 0, dock: (params.get("dock") ?? "top") as any }, lockPosition: false, monitor: "", proxy: "", autostart: true, clickThrough: false, idleHide: 30, shortcuts: { toggle: "CommandOrControl+Shift+Space", clipboard: "CommandOrControl+Shift+V", translate: "CommandOrControl+Shift+T", todo: "" },
+  shape: params.get("shape") ?? "notch", scale: 1, opacity: 1, position: { x: 0, y: 0, dock: (params.get("dock") ?? "top") as any }, lockPosition: false, monitor: "", proxy: "", dnd: false, dndUntil: 0, autostart: true, clickThrough: false, idleHide: 30, shortcuts: { toggle: "CommandOrControl+Shift+Space", clipboard: "CommandOrControl+Shift+V", translate: "CommandOrControl+Shift+T", todo: "", mcpSearch: "CommandOrControl+Shift+K", dnd: "" },
   clipboardImages: true, translate: { provider: "deepseek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", target: "auto" },
   calendars: [{ id: "c1", name: "工作", kind: "ics", url: "https://example.com/work.ics", color: "#0a84ff", enabled: true }],
   water: { enabled: params.get("water") === "1", goal: 2000, cup: 250, interval: 60, start: "09:00", end: "21:00" }, eventReminder: 10, autoUpdate: true,
@@ -35,6 +35,17 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const data: Record<string, (a: any) => unknown> = {
   get_config: () => cfg,
   save_config: () => null,
+  set_dnd: ({ enabled, until }: { enabled: boolean; until?: number }) => { cfg.dnd = enabled; cfg.dndUntil = until ?? 0; },
+  check_network: () => ({
+    ok: true, checkedAt: Math.floor(now()), proxyMode: "none", proxyUrl: "", proxyOk: null, proxyError: "",
+    summary: "网络连接正常", advice: [], suggestedProxy: null,
+    checks: [
+      { id: "tcp", name: "基础网络 (TCP)", target: "223.5.5.5:443", ok: true, status: "ok", latencyMs: 18, detail: "公网 TCP 连通正常" },
+      { id: "dns", name: "DNS 域名解析", target: "baidu.com / github.com", ok: true, status: "ok", latencyMs: 12, detail: "域名解析正常" },
+      { id: "domestic", name: "常规公网 (HTTPS)", target: "https://connectivitycheck.platform.hicloud.com/generate_204", ok: true, status: "ok", latencyMs: 42, detail: "HTTP 204 · 连通正常" },
+      { id: "github", name: "GitHub / 自动更新", target: "https://api.github.com/zen", ok: true, status: "ok", latencyMs: 185, detail: "HTTP 200 · 连通正常" },
+    ],
+  }),
   store_get: ({ key }) => key === "todos"
     ? [{ id: "1", text: "站会", done: true, date: new Date().toISOString().slice(0, 10) }, { id: "2", text: "回复设计评审意见", done: false, current: true, date: new Date().toISOString().slice(0, 10) }, { id: "3", text: "健身", done: false, date: new Date().toISOString().slice(0, 10) }]
     : key === "shelf" ? [{ path: "/Users/me/Desktop/设计稿 v3.pdf", added: now() }, { path: "/Users/me/Downloads/截图 2026-11-15.png", added: now() }, { path: "/Users/me/Documents/季度报告.xlsx", added: now() }, { path: "/Users/me/Projects/notchdeck", added: now() }, { path: "/Users/me/Music/晚风邮局.mp3", added: now() }]
